@@ -1,0 +1,42 @@
+---
+const features = [
+  {
+    title: "Meal Planner",
+    description: "Drag recipes onto a weekly grid, auto-fill with one tap, and keep complexity in check on busy weeknights.",
+  },
+  {
+    title: "Kids Mode",
+    description: "A locked-down, PIN-protected view where kids browse kid-friendly recipes and vote on what's for dinner.",
+  },
+  {
+    title: "Shopping List",
+    description: "Ingredients from your whole week's plan, aggregated and sorted into 'need to buy' and 'check pantry'.",
+  },
+  {
+    title: "Self-Hosted",
+    description: "Runs in a single Docker container on any home PC or NAS. Your data never leaves your network.",
+  },
+  {
+    title: "AI Generation",
+    description: "Describe a meal in plain English and get a full recipe — respecting every family member's avoidances.",
+  },
+  {
+    title: "Google Calendar",
+    description: "Publish your week's dinners to Google Calendar, complete with prep reminders and shopping notes.",
+  },
+];
+---
+
+<section class="mx-auto max-w-5xl px-6 py-16">
+  <h2 class="text-center text-3xl font-bold text-gray-900">Everything a family meal plan needs</h2>
+  <div class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {
+      features.map((feature) => (
+        <div class="rounded-lg border border-gray-200 p-6">
+          <h3 class="font-semibold text-gray-900">{feature.title}</h3>
+          <p class="mt-2 text-sm text-gray-600">{feature.description}</p>
+        </div>
+      ))
+    }
+  </div>
+</section>

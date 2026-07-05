@@ -1,0 +1,71 @@
+---
+title: Settings
+description: Reading and updating household settings, AI keys, and kids-mode PIN.
+---
+
+All endpoints below require `Authorization: Bearer {accessToken}`.
+
+## GET /api/settings
+
+Returns every non-sensitive setting as a flat key-value map. Sensitive keys (the kids-mode PIN
+hash, the encrypted Gemini key and its IV) are always excluded.
+
+```json
+{
+  "data": {
+    "household_name": "Our Family",
+    "complexity_weekday_max": "2",
+    "complexity_weekend_max": "4",
+    "nutrition_goals": "{\"vegetable_per_week\":5,\"protein_per_week\":4,\"grain_per_week\":5}",
+    "gcal_enabled": "0",
+    "gcal_calendar_id": "primary",
+    "gcal_meal_time": "18:30",
+    "gcal_prep_reminder_minutes": "30",
+    "setup_complete": "1"
+  },
+  "error": null
+}
+```
+
+## PATCH /api/settings
+
+Body: a flat `Record<string, string>` of keys to upsert. Attempting to set a sensitive key directly
+(`kids_mode_pin_hash`, `gemini_api_key_encrypted`, `gemini_api_key_iv`) returns a
+`VALIDATION_ERROR` — use the dedicated endpoints below instead.
+
+## POST /api/settings/gemini-key
+
+Validates the key against the Gemini API before storing it, encrypted, at rest.
+
+```json
+// Request
+{ "apiKey": "string" }
+
+// Response
+{ "data": { "valid": true }, "error": null }
+```
+
+If the key doesn't validate, `valid` is `false` and nothing is stored.
+
+## DELETE /api/settings/gemini-key
+
+Clears the stored encrypted key.
+
+## POST /api/settings/kids-pin
+
+Sets the kids-mode exit PIN (4–6 digits), stored as a bcrypt hash.
+
+```json
+// Request
+{ "pin": "1234" }
+```
+
+## POST /api/auth/verify-pin
+
+Requires a Bearer token. Verifies a PIN against the stored hash — used by the mobile app's parent
+exit flow. Always returns `200` with `{ valid: boolean }`, even when no PIN has been configured, so
+the response never reveals whether a PIN exists.
+
+## What's next?
+
+- [API Overview](/api/overview/)

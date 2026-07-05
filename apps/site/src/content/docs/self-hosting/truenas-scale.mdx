@@ -1,0 +1,69 @@
+---
+title: TrueNAS SCALE
+description: Running FamilyPlate on TrueNAS SCALE via the Apps UI or a custom compose stack.
+---
+
+## Prerequisites
+
+- TrueNAS SCALE with the Apps service enabled (Apps → Settings → choose a pool for app storage)
+- Shell access via the TrueNAS web UI (System Settings → Shell) for the dataset setup below
+
+## Find your server's local IP
+
+Network → Interfaces in the TrueNAS UI shows your system's IP address (e.g. `192.168.1.70`).
+
+## Create a dataset for app data
+
+Datasets → your pool → Add Dataset, name it `familyplate`. This becomes the persistent home for
+the SQLite database.
+
+## Deploy with Custom App
+
+Apps → Discover Apps → **Custom App**, then configure:
+
+- Application Name: `familyplate`
+- Image Repository: `familyplate/server`, Tag: `latest`
+- Container Port: `3000`, Node Port: `3000` (or any free port)
+- Storage: mount your `familyplate` dataset to `/app/data` inside the container
+- Environment Variables:
+  - `DATABASE_PATH=/app/data/familyplate.db`
+  - `JWT_SECRET=<openssl rand -hex 32>`
+  - `NEXTAUTH_SECRET=<openssl rand -hex 32>`
+  - `ENCRYPTION_KEY=<openssl rand -hex 16>`
+
+Click **Install**.
+
+## Alternative: docker-compose via shell
+
+If you prefer the command line, TrueNAS SCALE ships with Docker under the hood:
+
+```bash
+mkdir -p /mnt/<pool>/familyplate/data
+cd /mnt/<pool>/familyplate
+cat > docker-compose.yml <<'EOF'
+services:
+  familyplate:
+    image: familyplate/server:latest
+    container_name: familyplate
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      DATABASE_PATH: /app/data/familyplate.db
+      JWT_SECRET: your-generated-secret-here
+      NEXTAUTH_SECRET: your-generated-secret-here
+      ENCRYPTION_KEY: your-generated-hex-key-here
+    restart: unless-stopped
+EOF
+docker compose up -d
+```
+
+## Access the web UI
+
+Visit `http://192.168.1.70:3000` from any device on your network (substitute your TrueNAS server's
+actual IP).
+
+## What's next?
+
+- [Connecting the mobile app](/mobile-app/connecting/)

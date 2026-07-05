@@ -1,0 +1,76 @@
+---
+title: Docker Compose
+description: The full docker-compose reference for self-hosting FamilyPlate.
+---
+
+Docker Compose is the recommended way to run FamilyPlate on any Linux, macOS, or Windows machine
+with Docker installed.
+
+## Full compose file
+
+```yaml
+services:
+  familyplate:
+    image: familyplate/server:latest
+    container_name: familyplate
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - familyplate_data:/app/data
+    environment:
+      DATABASE_PATH: /app/data/familyplate.db
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_EXPIRY: ${JWT_ACCESS_EXPIRY:-15m}
+      JWT_REFRESH_EXPIRY: ${JWT_REFRESH_EXPIRY:-30d}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+volumes:
+  familyplate_data:
+```
+
+## Environment variables
+
+| Variable                | Required | Description                                                        |
+| ------------------------ | -------- | -------------------------------------------------------------------- |
+| `JWT_SECRET`             | Yes      | Minimum 32 random characters — signs access tokens                  |
+| `NEXTAUTH_SECRET`        | Yes      | Minimum 32 random characters — used for Google Calendar OAuth        |
+| `ENCRYPTION_KEY`         | Yes      | 32 random bytes, hex-encoded — encrypts the Gemini API key at rest   |
+| `JWT_ACCESS_EXPIRY`      | No       | Access token lifetime (default `15m`)                                |
+| `JWT_REFRESH_EXPIRY`     | No       | Refresh token lifetime (default `30d`)                               |
+| `NEXTAUTH_URL`           | No       | The full URL the server is reachable at (default `http://localhost:3000`) |
+| `GOOGLE_CLIENT_ID`       | No       | Only needed for Google Calendar sync                                 |
+| `GOOGLE_CLIENT_SECRET`   | No       | Only needed for Google Calendar sync                                 |
+
+Generate secrets with `openssl rand -hex 32` (or `-hex 16` for the 16-byte `ENCRYPTION_KEY`).
+
+## Common operations
+
+```bash
+# View logs
+docker compose logs -f familyplate
+
+# Stop the container
+docker compose down
+
+# Update to the latest image
+docker compose pull && docker compose up -d
+
+# Back up your data (the SQLite database lives in the named volume)
+docker run --rm -v familyplate_data:/data -v "$(pwd)":/backup alpine \
+  tar czf /backup/familyplate-backup.tar.gz -C /data .
+```
+
+## What's next?
+
+- [Manual Install](/self-hosting/manual/) — running without Docker
+- [Connecting the mobile app](/mobile-app/connecting/)

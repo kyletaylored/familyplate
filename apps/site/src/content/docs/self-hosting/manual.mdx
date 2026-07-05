@@ -1,0 +1,56 @@
+---
+title: Manual Install
+description: Running FamilyPlate without Docker.
+---
+
+Docker is the supported path, but FamilyPlate is a standard Next.js application and can run
+directly on a machine with Node.js installed.
+
+## Prerequisites
+
+- Node.js 20 or later
+- pnpm 9 (`npm install -g pnpm`)
+- Build tools for `better-sqlite3` (on Debian/Ubuntu: `apt install python3 make g++`)
+
+## Steps
+
+```bash
+git clone https://github.com/familyplate/familyplate.git
+cd familyplate
+pnpm install
+pnpm --filter @familyplate/shared build
+
+cd apps/server
+cp .env.example .env
+# edit .env and fill in JWT_SECRET, NEXTAUTH_SECRET, ENCRYPTION_KEY
+
+pnpm build
+pnpm start
+```
+
+The server listens on port 3000 by default — set `PORT` in `.env` to change it.
+
+## Running as a background service
+
+On Linux, wrap the start command in a `systemd` unit so it survives reboots:
+
+```ini
+[Unit]
+Description=FamilyPlate
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/familyplate/apps/server
+ExecStart=/usr/bin/pnpm start
+Restart=always
+EnvironmentFile=/opt/familyplate/apps/server/.env
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then `systemctl enable --now familyplate`.
+
+## What's next?
+
+- [Docker Compose](/self-hosting/docker-compose/) — the simpler, recommended path

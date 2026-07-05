@@ -1,0 +1,63 @@
+---
+title: Unraid
+description: Running FamilyPlate on Unraid via the Docker tab.
+---
+
+## Prerequisites
+
+- Unraid 6.9 or later with the Docker service enabled (Settings → Docker)
+- SSH or terminal access via the Unraid web UI (Tools → Terminal) for the command-line path below
+
+## Find your server's local IP
+
+Your Unraid IP is shown on the Main tab, next to your server name (e.g. `192.168.1.60`).
+
+## Create the app data directory
+
+Unraid convention keeps persistent container data under `/mnt/user/appdata`:
+
+```bash
+mkdir -p /mnt/user/appdata/familyplate/data
+```
+
+## Add the container
+
+**Option A — Docker Compose (via the Compose Manager plugin):**
+
+Install "Compose Manager" from Community Applications, then create a new stack with:
+
+```yaml
+services:
+  familyplate:
+    image: familyplate/server:latest
+    container_name: familyplate
+    ports:
+      - "3000:3000"
+    volumes:
+      - /mnt/user/appdata/familyplate/data:/app/data
+    environment:
+      DATABASE_PATH: /app/data/familyplate.db
+      JWT_SECRET: your-generated-secret-here
+      NEXTAUTH_SECRET: your-generated-secret-here
+      ENCRYPTION_KEY: your-generated-hex-key-here
+    restart: unless-stopped
+```
+
+**Option B — Docker tab, manual container:**
+
+Docker → Add Container, then set:
+
+- Repository: `familyplate/server:latest`
+- Port: `3000:3000`
+- Path: `/mnt/user/appdata/familyplate/data` → `/app/data`
+- Variables: `DATABASE_PATH=/app/data/familyplate.db`, `JWT_SECRET`, `NEXTAUTH_SECRET`,
+  `ENCRYPTION_KEY` (generate each with `openssl rand -hex 32`, or `-hex 16` for `ENCRYPTION_KEY`)
+
+## Access the web UI
+
+Visit `http://192.168.1.60:3000` from any device on your network (substitute your Unraid server's
+actual IP).
+
+## What's next?
+
+- [Connecting the mobile app](/mobile-app/connecting/)

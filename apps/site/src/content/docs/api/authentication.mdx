@@ -1,0 +1,59 @@
+---
+title: Authentication
+description: Logging in, refreshing tokens, and reading the current user.
+---
+
+FamilyPlate uses short-lived JWT access tokens paired with longer-lived refresh tokens.
+
+## POST /api/auth/login
+
+No auth required.
+
+```json
+// Request
+{ "username": "string", "password": "string" }
+
+// Response
+{ "data": { "accessToken": "string", "refreshToken": "string" }, "error": null }
+```
+
+## POST /api/auth/refresh
+
+No auth required. Exchanges a refresh token for a new token pair, invalidating the old refresh
+token.
+
+```json
+// Request
+{ "refreshToken": "string" }
+
+// Response
+{ "data": { "accessToken": "string", "refreshToken": "string" }, "error": null }
+```
+
+## POST /api/auth/logout
+
+No auth required. Invalidates the given refresh token.
+
+```json
+// Request
+{ "refreshToken": "string" }
+
+// Response
+{ "data": {}, "error": null }
+```
+
+## GET /api/auth/me
+
+Requires a Bearer token.
+
+```json
+// Response
+{ "data": { "id": "string", "name": "string", "username": "string", "role": "string" }, "error": null }
+```
+
+Note that `passwordHash` is never included in this or any other response.
+
+## What's next?
+
+- [Recipes](/api/recipes/)
+- [Settings](/api/settings/)

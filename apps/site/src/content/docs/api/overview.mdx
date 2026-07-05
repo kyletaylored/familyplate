@@ -1,0 +1,52 @@
+---
+title: API Overview
+description: Conventions shared by every FamilyPlate REST API endpoint.
+---
+
+FamilyPlate's REST API is what both the web UI and mobile app use — there's no separate "internal"
+API, so anything the apps can do, you can do directly.
+
+## Base path
+
+All routes are under `/api/`.
+
+## Authentication
+
+Every route requires `Authorization: Bearer {accessToken}` **except** `/api/auth/*` and
+`/api/health`. See [Authentication](/api/authentication/) for how to obtain a token.
+
+## Response envelope
+
+Every response — success or failure — uses the same shape:
+
+```json
+{ "data": <payload or null>, "error": { "code": "ERROR_CODE", "message": "Human message" } | null }
+```
+
+## Error codes
+
+| Code                | Meaning                                              |
+| ------------------- | ----------------------------------------------------- |
+| `UNAUTHORIZED`       | Missing, invalid, or expired token                    |
+| `FORBIDDEN`          | Authenticated but not allowed to perform this action  |
+| `NOT_FOUND`          | The requested resource doesn't exist                  |
+| `VALIDATION_ERROR`   | Request body failed schema validation                 |
+| `CONFLICT`           | The request conflicts with existing state             |
+| `INTERNAL`           | An unexpected server error                            |
+| `AI_NOT_CONFIGURED`  | No Gemini API key is set                              |
+| `AI_PARSE_FAILED`    | The AI response couldn't be parsed or validated       |
+| `CALENDAR_ERROR`     | Google Calendar isn't linked, or the API call failed  |
+| `SETUP_REQUIRED`     | The server hasn't completed initial setup             |
+
+## Pagination
+
+Paginated endpoints return:
+
+```json
+{ "items": [...], "total": 42, "page": 1, "limit": 20 }
+```
+
+## What's next?
+
+- [Authentication](/api/authentication/)
+- [Recipes](/api/recipes/)

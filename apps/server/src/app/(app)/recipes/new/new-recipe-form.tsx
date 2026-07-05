@@ -1,0 +1,270 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { CUISINES, FOOD_GROUPS, COMPONENT_ROLES } from "@familyplate/shared";
+import type { CatalogItem } from "@familyplate/shared";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { IngredientAutocomplete } from "@/components/ingredient-autocomplete";
+import { useToast } from "@/components/ui/use-toast";
+
+interface IngredientRow {
+  catalogId: string;
+  name: string;
+  quantity: string;
+  componentIndex: number | null;
+}
+
+interface ComponentRow {
+  role: string;
+  label: string;
+}
+
+export function NewRecipeForm() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [servings, setServings] = useState(4);
+  const [prepMinutes, setPrepMinutes] = useState(10);
+  const [cookMinutes, setCookMinutes] = useState(20);
+  const [complexity, setComplexity] = useState(2);
+  const [kidFriendly, setKidFriendly] = useState(true);
+  const [cuisine, setCuisine] = useState<string>(CUISINES[0]);
+  const [foodGroups, setFoodGroups] = useState<string[]>([]);
+  const [components, setComponents] = useState<ComponentRow[]>([]);
+  const [ingredientRows, setIngredientRows] = useState<IngredientRow[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+
+  function addComponent() {
+    setComponents((c) => [...c, { role: COMPONENT_ROLES[0], label: "" }]);
+  }
+
+  function addIngredient(item: CatalogItem) {
+    setIngredientRows((rows) => [
+      ...rows,
+      { catalogId: item.id, name: item.name, quantity: "", componentIndex: null },
+    ]);
+  }
+
+  function toggleFoodGroup(group: string) {
+    setFoodGroups((groups) =>
+      groups.includes(group) ? groups.filter((g) => g !== group) : [...groups, group],
+    );
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    const res = await fetch("/api/recipes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        description: description || null,
+        instructions: instructions || null,
+        servings,
+        prepMinutes,
+        cookMinutes,
+        complexity,
+        kidFriendly: kidFriendly ? 1 : 0,
+        cuisine,
+        foodGroups,
+        tags: [],
+        source: "user",
+        components,
+        ingredients: ingredientRows.map((row) => ({
+          catalogId: row.catalogId,
+          componentIndex: row.componentIndex,
+          quantity: row.quantity || null,
+        })),
+      }),
+    });
+    const json = await res.json();
+    setSubmitting(false);
+    if (!res.ok) {
+      toast({ title: json.error?.message ?? "Failed to save recipe", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Recipe saved" });
+    router.push(`/recipes/${json.data.id}`);
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <Input placeholder="Recipe name" value={name} onChange={(e) => setName(e.target.value)} required />
+      <textarea
+        placeholder="Description"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+        rows={2}
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <label className="text-sm">
+          Servings
+          <Input type="number" value={servings} onChange={(e) => setServings(Number(e.target.value))} />
+        </label>
+        <label className="text-sm">
+          Prep (min)
+          <Input type="number" value={prepMinutes} onChange={(e) => setPrepMinutes(Number(e.target.value))} />
+        </label>
+        <label className="text-sm">
+          Cook (min)
+          <Input type="number" value={cookMinutes} onChange={(e) => setCookMinutes(Number(e.target.value))} />
+        </label>
+        <label className="text-sm">
+          Complexity
+          <select
+            value={complexity}
+            onChange={(e) => setComplexity(Number(e.target.value))}
+            className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="text-sm">
+          Cuisine
+          <select
+            value={cuisine}
+            onChange={(e) => setCuisine(e.target.value)}
+            className="ml-2 h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+          >
+            {CUISINES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={kidFriendly} onChange={(e) => setKidFriendly(e.target.checked)} />
+          Kid-friendly
+        </label>
+      </div>
+
+      <div>
+        <p className="mb-2 text-sm font-medium">Food groups</p>
+        <div className="flex flex-wrap gap-2">
+          {FOOD_GROUPS.map((group) => (
+            <button
+              key={group}
+              type="button"
+              onClick={() => toggleFoodGroup(group)}
+              className={`rounded-full border px-3 py-1 text-xs capitalize ${
+                foodGroups.includes(group) ? "bg-primary text-primary-foreground" : ""
+              }`}
+            >
+              {group}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-sm font-medium">Components</p>
+          <Button type="button" variant="outline" size="sm" onClick={addComponent}>
+            Add component
+          </Button>
+        </div>
+        <div className="space-y-2">
+          {components.map((component, index) => (
+            <div key={index} className="flex gap-2">
+              <select
+                value={component.role}
+                onChange={(e) =>
+                  setComponents((rows) =>
+                    rows.map((r, i) => (i === index ? { ...r, role: e.target.value } : r)),
+                  )
+                }
+                className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              >
+                {COMPONENT_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </select>
+              <Input
+                placeholder="Label"
+                value={component.label}
+                onChange={(e) =>
+                  setComponents((rows) =>
+                    rows.map((r, i) => (i === index ? { ...r, label: e.target.value } : r)),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-2 text-sm font-medium">Ingredients</p>
+        <IngredientAutocomplete onSelect={addIngredient} />
+        <div className="mt-2 space-y-2">
+          {ingredientRows.map((row, index) => (
+            <div key={index} className="flex items-center gap-2 text-sm">
+              <span className="flex-1">{row.name}</span>
+              <Input
+                placeholder="Quantity"
+                value={row.quantity}
+                onChange={(e) =>
+                  setIngredientRows((rows) =>
+                    rows.map((r, i) => (i === index ? { ...r, quantity: e.target.value } : r)),
+                  )
+                }
+                className="w-32"
+              />
+              <select
+                value={row.componentIndex ?? ""}
+                onChange={(e) =>
+                  setIngredientRows((rows) =>
+                    rows.map((r, i) =>
+                      i === index
+                        ? { ...r, componentIndex: e.target.value === "" ? null : Number(e.target.value) }
+                        : r,
+                    ),
+                  )
+                }
+                className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              >
+                <option value="">No component</option>
+                {components.map((c, i) => (
+                  <option key={i} value={i}>
+                    {c.label || c.role}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-2 text-sm font-medium">Instructions (markdown)</p>
+        <textarea
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          rows={8}
+          className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+        />
+      </div>
+
+      <Button type="submit" disabled={submitting || !name.trim()}>
+        {submitting ? "Saving..." : "Save recipe"}
+      </Button>
+    </form>
+  );
+}

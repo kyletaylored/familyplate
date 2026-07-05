@@ -1,0 +1,77 @@
+---
+title: Recipes
+description: CRUD and search endpoints for the recipe library.
+---
+
+All endpoints below require `Authorization: Bearer {accessToken}`.
+
+## GET /api/recipes
+
+Query params: `search`, `cuisine`, `complexity_min`, `complexity_max`, `kid_friendly`,
+`food_group`, `page`, `limit`.
+
+```json
+// Response
+{
+  "data": {
+    "items": [ /* Recipe objects, with avgRating and avoidanceFlags computed */ ],
+    "total": 42,
+    "page": 1,
+    "limit": 20
+  },
+  "error": null
+}
+```
+
+## POST /api/recipes
+
+Body: recipe fields plus `ingredients[]` and `components[]`.
+
+```json
+// Request
+{
+  "name": "string",
+  "description": "string | null",
+  "instructions": "string | null",
+  "servings": 4,
+  "prepMinutes": 10,
+  "cookMinutes": 20,
+  "complexity": 2,
+  "kidFriendly": 1,
+  "cuisine": "american",
+  "foodGroups": ["protein", "vegetable"],
+  "tags": [],
+  "source": "user",
+  "components": [{ "role": "protein-main", "label": "string" }],
+  "ingredients": [{ "catalogId": "string", "componentIndex": 0, "quantity": "1 lb" }]
+}
+```
+
+Returns the created `Recipe` (201).
+
+## GET /api/recipes/:id
+
+Returns the full recipe with joined `ingredients`, `components`, and `ratings`.
+
+## PATCH /api/recipes/:id
+
+Body: any subset of the create fields. Returns the updated `Recipe`.
+
+## DELETE /api/recipes/:id
+
+Cascades to delete the recipe's ingredients and components. Returns `{}`.
+
+## GET /api/recipes/:id/ratings
+
+Returns an array of `MealRating` objects.
+
+## POST /api/recipes/:id/ratings
+
+```json
+// Request
+{ "rating": 5, "ratedBy": "string", "notes": "string?", "cookedOn": "2025-01-06" }
+```
+
+## What's next?
+
+- [Meal Plans](/api/meal-plans/)

@@ -1,0 +1,36 @@
+FROM node:24-alpine AS base
+RUN apk add --no-cache python3 make g++
+RUN npm install -g pnpm
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/server/package.json ./apps/server/
+COPY packages/shared/package.json ./packages/shared/
+RUN pnpm install --frozen-lockfile
+
+FROM base AS builder
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/server/node_modules ./apps/server/node_modules
+COPY . .
+RUN pnpm --filter @familyplate/shared build
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm --filter server build
+
+FROM node:24-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
+COPY --from=builder /app/apps/server/.next/standalone ./
+COPY --from=builder /app/apps/server/.next/static ./apps/server/.next/static
+COPY --from=builder /app/apps/server/public ./apps/server/public
+COPY --from=builder /app/apps/server/drizzle ./apps/server/drizzle
+RUN mkdir -p /app/data && chown nextjs:nodejs /app/data
+USER nextjs
+EXPOSE 3000
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
+CMD ["node", "apps/server/server.js"]

@@ -1,0 +1,124 @@
+import { useState } from "react";
+import { useRouter } from "expo-router";
+import { View, Text, TextInput, Pressable, Modal, StyleSheet } from "react-native";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { checkServerHealth, loginToServer } from "@/lib/api/client";
+
+export default function ConnectScreen() {
+  const router = useRouter();
+  const [serverUrl, setServerUrl] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+
+  async function handleConnect() {
+    setError(null);
+    setConnecting(true);
+    try {
+      const reachable = await checkServerHealth(serverUrl);
+      if (!reachable) {
+        setError("Server not reachable");
+        return;
+      }
+
+      const result = await loginToServer(serverUrl, username, password);
+      if (!result.success) {
+        setError(
+          result.error === "unreachable" ? "Server not reachable" : "Wrong username or password",
+        );
+        return;
+      }
+
+      router.replace("/(tabs)/planner");
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  async function openScanner() {
+    if (!permission?.granted) {
+      const res = await requestPermission();
+      if (!res.granted) return;
+    }
+    setScannerOpen(true);
+  }
+
+  return (
+    <View className="flex-1 items-center justify-center bg-white px-6">
+      <View className="w-full max-w-[360px] gap-3">
+        <Text className="text-center text-2xl font-bold">FamilyPlate</Text>
+        <Text className="text-center text-gray-500">Connect to your server</Text>
+
+        {error && (
+          <View className="rounded-md bg-red-100 p-3">
+            <Text className="text-red-700">{error}</Text>
+          </View>
+        )}
+
+        <TextInput
+          className="rounded-md border border-gray-300 px-3 py-2"
+          placeholder="http://192.168.1.100:3000"
+          value={serverUrl}
+          onChangeText={setServerUrl}
+          autoCapitalize="none"
+          keyboardType="url"
+        />
+
+        <Pressable
+          onPress={openScanner}
+          className="items-center rounded-md border border-gray-300 py-2"
+          accessibilityRole="button"
+        >
+          <Text>Scan QR code</Text>
+        </Pressable>
+
+        <TextInput
+          className="rounded-md border border-gray-300 px-3 py-2"
+          placeholder="Username"
+          value={username}
+          onChangeText={setUsername}
+          autoCapitalize="none"
+        />
+        <TextInput
+          className="rounded-md border border-gray-300 px-3 py-2"
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
+
+        <Pressable
+          onPress={handleConnect}
+          disabled={connecting || !serverUrl || !username || !password}
+          className="items-center rounded-md bg-primary py-3 disabled:opacity-50"
+          accessibilityRole="button"
+        >
+          <Text className="font-semibold text-white">{connecting ? "Connecting..." : "Connect"}</Text>
+        </Pressable>
+      </View>
+
+      <Modal visible={scannerOpen} animationType="slide">
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+          onBarcodeScanned={({ data }) => {
+            setServerUrl(data);
+            setScannerOpen(false);
+          }}
+        />
+        <View className="absolute bottom-10 w-full items-center">
+          <Pressable
+            onPress={() => setScannerOpen(false)}
+            className="rounded-md bg-primary px-6 py-3"
+            accessibilityRole="button"
+          >
+            <Text className="font-semibold text-white">Cancel</Text>
+          </Pressable>
+        </View>
+      </Modal>
+    </View>
+  );
+}

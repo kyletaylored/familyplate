@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { FlashList } from "@shopify/flash-list";
+import { View, Text, TextInput, Pressable, Switch } from "react-native";
+import { CUISINES } from "@familyplate/shared";
+import type { Recipe } from "@familyplate/shared";
+import { RecipeCard } from "@/components/recipe-card";
+import { apiClient } from "@/lib/api/client";
+import { cacheRecipes, getCachedRecipes } from "@/lib/cache/local-cache";
+
+export default function RecipesScreen() {
+  const router = useRouter();
+  const [search, setSearch] = useState("");
+  const [cuisine, setCuisine] = useState<string | null>(null);
+  const [kidFriendlyOnly, setKidFriendlyOnly] = useState(false);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadRecipes = useCallback(async () => {
+    const params = new URLSearchParams({ limit: "50" });
+    if (search) params.set("search", search);
+    if (cuisine) params.set("cuisine", cuisine);
+    if (kidFriendlyOnly) params.set("kid_friendly", "1");
+
+    try {
+      const res = await apiClient.get<{ items: Recipe[] }>(`/api/recipes?${params.toString()}`);
+      if (res.data) {
+        setRecipes(res.data.items);
+        await cacheRecipes(res.data.items);
+      }
+    } catch {
+      setRecipes(await getCachedRecipes());
+    }
+  }, [search, cuisine, kidFriendlyOnly]);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(loadRecipes, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [loadRecipes]);
+
+  return (
+    <View className="flex-1 bg-white">
+      <View className="gap-2 p-3">
+        <TextInput
+          className="rounded-md border border-gray-300 px-3 py-2"
+          placeholder="Search recipes..."
+          value={search}
+          onChangeText={setSearch}
+          accessibilityLabel="Search recipes"
+        />
+        <View className="flex-row flex-wrap gap-2">
+          {CUISINES.slice(0, 8).map((c) => (
+            <Pressable key={c} onPress={() => setCuisine(cuisine === c ? null : c)}>
+              <View className={`rounded-full px-3 py-1 ${cuisine === c ? "bg-primary" : "bg-gray-100"}`}>
+                <Text className={`text-xs ${cuisine === c ? "text-white" : "text-gray-700"}`}>{c}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+        <View className="flex-row items-center gap-2">
+          <Switch value={kidFriendlyOnly} onValueChange={setKidFriendlyOnly} />
+          <Text className="text-sm">Kid-friendly only</Text>
+        </View>
+      </View>
+
+      <FlashList
+        data={recipes}
+        keyExtractor={(item) => item.id}
+        estimatedItemSize={96}
+        contentContainerStyle={{ padding: 12 }}
+        renderItem={({ item }) => (
+          <View className="mb-2">
+            <RecipeCard recipe={item} size="card" onPress={() => router.push(`/recipes/${item.id}`)} />
+          </View>
+        )}
+      />
+    </View>
+  );
+}

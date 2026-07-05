@@ -1,0 +1,65 @@
+---
+title: Quick Start
+description: Get FamilyPlate running in five steps.
+---
+
+This is the fastest path from zero to a running FamilyPlate server. It assumes Docker and Docker
+Compose are already installed — see [Requirements](/getting-started/requirements/) if not.
+
+## 1. Copy docker-compose.yml
+
+Create a new directory for FamilyPlate and save this as `docker-compose.yml`:
+
+```yaml
+services:
+  familyplate:
+    image: familyplate/server:latest
+    container_name: familyplate
+    ports:
+      - "3000:3000"
+    volumes:
+      - familyplate_data:/app/data
+    environment:
+      DATABASE_PATH: /app/data/familyplate.db
+      JWT_SECRET: ${JWT_SECRET}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    restart: unless-stopped
+volumes:
+  familyplate_data:
+```
+
+## 2. Create a .env file
+
+In the same directory, create a `.env` file with three required secrets:
+
+```bash
+JWT_SECRET=$(openssl rand -hex 32)
+NEXTAUTH_SECRET=$(openssl rand -hex 32)
+ENCRYPTION_KEY=$(openssl rand -hex 16)
+```
+
+If your shell doesn't support command substitution in a `.env` file, run each `openssl rand` command
+separately and paste the output in.
+
+## 3. Start the container
+
+```bash
+docker compose up -d
+```
+
+## 4. Open the web UI
+
+Visit `http://localhost:3000` (or `http://<your-server-ip>:3000` from another device on your
+network).
+
+## 5. Complete the setup wizard
+
+The first visit redirects to a setup wizard: name your household, create your admin username and
+password, and you're in.
+
+## What's next?
+
+- [Docker Compose](/self-hosting/docker-compose/) — the full self-hosting reference
+- [Connecting the mobile app](/mobile-app/connecting/)

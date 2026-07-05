@@ -1,0 +1,34 @@
+---
+title: Kids Mode
+description: A locked-down view for kids to browse recipes and vote on dinner.
+---
+
+Kids Mode is a fully isolated section of the mobile app — once a kid taps into it, there's no path
+back to the main app, settings, or anyone else's account without a parent PIN.
+
+## Entering Kids Mode
+
+From the planner tab, tap the Kids Mode icon in the header. The first screen asks which child is
+browsing (so picks are attributed correctly).
+
+## Browsing and picking
+
+Kids see a search bar, cuisine filter chips, and a scrollable list of kid-friendly recipes —
+already filtered to exclude anything containing a "hard avoid" ingredient for any kid. Tapping
+**I want this!** on a recipe adds it to that child's picks for the week, with a little animation and
+confirmation toast.
+
+## My Picks
+
+A second screen lists everything picked so far this week, with a swipe-to-remove gesture. A parent
+sees a "The kids voted!" banner on the main planner showing everyone's picks, with a one-tap
+**Add to plan** button per pick.
+
+## Exiting Kids Mode
+
+The only way out is the **Parent Exit** button, which asks for a 4–6 digit PIN (set under
+**Settings → Kids Mode PIN**). Three wrong attempts locks the PIN entry for 30 seconds.
+
+## What's next?
+
+- [Meal Planner](/features/meal-planner/)

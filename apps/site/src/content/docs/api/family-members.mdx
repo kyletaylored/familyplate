@@ -1,0 +1,61 @@
+---
+title: Family Members
+description: Managing family members and their food avoidances.
+---
+
+All endpoints below require `Authorization: Bearer {accessToken}`.
+
+## GET /api/family-members
+
+Returns every family member with their avoidances embedded.
+
+```json
+{
+  "data": [
+    {
+      "id": "string",
+      "name": "Kid 1",
+      "isKid": 1,
+      "avatarColor": "#f59e0b",
+      "createdAt": "string",
+      "avoidances": [{ "id": "string", "avoidanceValue": "shrimp", "severity": "avoid", "reason": null }]
+    }
+  ],
+  "error": null
+}
+```
+
+## POST /api/family-members
+
+```json
+// Request
+{ "name": "string", "isKid": 0, "avatarColor": "#6366f1" }
+```
+
+## PATCH /api/family-members/:id
+
+Body: any subset of the create fields.
+
+## DELETE /api/family-members/:id
+
+Cascades to delete the member's avoidances.
+
+## GET /api/family-members/:id/avoidances
+
+Returns an array of avoidances for that member.
+
+## POST /api/family-members/:id/avoidances
+
+```json
+// Request
+{ "avoidanceValue": "string", "severity": "avoid", "reason": "string?" }
+```
+
+`avoidanceValue` is matched as a case-insensitive substring against every ingredient's normalized
+name — an avoidance of `"shrimp"` matches an ingredient named `"garlic shrimp"`.
+
+## DELETE /api/family-members/:id/avoidances/:avoidanceId
+
+## What's next?
+
+- [Settings](/api/settings/)

@@ -1,0 +1,11 @@
+node_modules
+.git
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.local
+apps/mobile
+apps/site
+.next
+.turbo

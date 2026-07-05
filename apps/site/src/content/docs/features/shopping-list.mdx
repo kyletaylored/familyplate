@@ -1,0 +1,34 @@
+---
+title: Shopping List
+description: How FamilyPlate builds your weekly shopping list from planned dinners.
+---
+
+The shopping list is generated from your current week's planned dinners — there's nothing to
+maintain by hand.
+
+## How aggregation works
+
+For every planned dinner, FamilyPlate collects each ingredient's quantity and combines duplicates
+across recipes:
+
+- If two recipes both call for the same ingredient in the **same unit**, the quantities are summed
+  (`2 cups` + `1 cup` → `3 cups`)
+- If the units don't match or can't be parsed, both quantities are kept side by side and the item is
+  flagged **ambiguous** so you know to double-check it yourself
+- No ingredient is ever silently dropped, even with a blank quantity
+
+## Need to buy vs. check pantry
+
+Ingredients are split into two sections based on their catalog category:
+
+- **Need to buy** — fresh, protein, grain, dairy, and other perishables
+- **Check pantry** — staples, spices, and pantry items you likely already have
+
+## Checking items off
+
+Tap an item to check it off while you shop. Checked state is local to your device and resets each
+new week — it isn't synced across family members' devices.
+
+## What's next?
+
+- [Meal Planner](/features/meal-planner/)

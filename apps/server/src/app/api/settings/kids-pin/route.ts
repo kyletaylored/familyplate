@@ -1,0 +1,25 @@
+import { type NextRequest } from "next/server";
+import { z } from "zod";
+import bcrypt from "bcryptjs";
+import { requireAuth } from "@/lib/auth/middleware";
+import { setSetting } from "@/lib/db/settings";
+import { SETTING_KEYS } from "@/lib/db/schema";
+import { ok, err } from "@/lib/api/response";
+import { ErrorCodes } from "@/lib/api/errors";
+
+const SetPinSchema = z.object({ pin: z.string().min(4).max(6).regex(/^\d+$/) });
+
+export async function POST(request: NextRequest) {
+  const authResult = await requireAuth(request);
+  if (authResult instanceof Response) return authResult;
+
+  const body = await request.json().catch(() => null);
+  const parsed = SetPinSchema.safeParse(body);
+  if (!parsed.success) {
+    return err(ErrorCodes.VALIDATION_ERROR, parsed.error.message, 400);
+  }
+
+  const hash = await bcrypt.hash(parsed.data.pin, 10);
+  await setSetting(SETTING_KEYS.KIDS_MODE_PIN_HASH, hash);
+  return ok({ success: true });
+}

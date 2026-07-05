@@ -26,6 +26,9 @@ coverage
 out/
 build
 dist
+.astro/
+.expo/
+.expo-shared/
 
 
 # Debug
@@ -36,3 +39,4 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+*.db

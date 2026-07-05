@@ -1,0 +1,68 @@
+import Link from "next/link";
+import type { Recipe, AvoidanceFlag } from "@familyplate/shared";
+import { ComplexityBadge } from "@/components/complexity-badge";
+import { AvoidanceFlagList } from "@/components/avoidance-flag";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+export function RecipeCard({
+  recipe,
+  avoidanceFlags,
+  size = "default",
+}: {
+  recipe: Recipe;
+  avoidanceFlags?: AvoidanceFlag[];
+  size?: "default" | "compact";
+}) {
+  const flags = avoidanceFlags ?? recipe.avoidanceFlags ?? [];
+
+  if (size === "compact") {
+    return (
+      <Link
+        href={`/recipes/${recipe.id}`}
+        className="flex min-h-[64px] flex-col justify-center gap-1 rounded-md border bg-card p-2 text-xs hover:bg-accent"
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span className="truncate font-medium">{recipe.name}</span>
+          <span
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{
+              backgroundColor:
+                recipe.complexity && recipe.complexity <= 2
+                  ? "#16a34a"
+                  : recipe.complexity === 3
+                    ? "#d97706"
+                    : "#dc2626",
+            }}
+            aria-hidden
+          />
+        </div>
+        <span className="truncate text-muted-foreground">{recipe.cuisine}</span>
+      </Link>
+    );
+  }
+
+  return (
+    <Card className="flex h-full flex-col">
+      <CardHeader>
+        <CardTitle className="text-base">
+          <Link href={`/recipes/${recipe.id}`} className="hover:underline">
+            {recipe.name}
+          </Link>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col gap-2">
+        {recipe.description && (
+          <p className="line-clamp-2 text-sm text-muted-foreground">{recipe.description}</p>
+        )}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {recipe.complexity !== null && <ComplexityBadge complexity={recipe.complexity} />}
+          {recipe.cuisine && <span className="capitalize">{recipe.cuisine}</span>}
+          {recipe.avgRating !== null && recipe.avgRating !== undefined && (
+            <span>★ {recipe.avgRating.toFixed(1)}</span>
+          )}
+        </div>
+        <AvoidanceFlagList flags={flags} />
+      </CardContent>
+    </Card>
+  );
+}

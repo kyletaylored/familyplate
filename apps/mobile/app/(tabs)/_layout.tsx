@@ -1,0 +1,54 @@
+import { Tabs, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { Pressable } from "react-native";
+
+export default function TabsLayout() {
+  const router = useRouter();
+
+  return (
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: "#6366f1",
+        headerRight: () => (
+          <Pressable
+            onPress={() => router.push("/kids/browse")}
+            accessibilityRole="button"
+            accessibilityLabel="Open kids mode"
+            style={{ marginRight: 16 }}
+          >
+            <Ionicons name="happy-outline" size={24} color="#6366f1" />
+          </Pressable>
+        ),
+      }}
+    >
+      <Tabs.Screen
+        name="planner/index"
+        options={{
+          title: "Planner",
+          tabBarIcon: ({ color, size }) => <Ionicons name="calendar" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="recipes/index"
+        options={{
+          title: "Recipes",
+          tabBarIcon: ({ color, size }) => <Ionicons name="book" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="shopping/index"
+        options={{
+          title: "Shopping",
+          tabBarIcon: ({ color, size }) => <Ionicons name="cart" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="settings/index"
+        options={{
+          title: "Settings",
+          tabBarIcon: ({ color, size }) => <Ionicons name="settings" size={size} color={color} />,
+        }}
+      />
+    </Tabs>
+  );
+}

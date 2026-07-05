@@ -1,0 +1,70 @@
+import * as SQLite from "expo-sqlite";
+import type { Recipe, MealPlan } from "@familyplate/shared";
+
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = SQLite.openDatabaseAsync("familyplate-cache.db").then(async (db) => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS cache (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          cached_at INTEGER NOT NULL
+        );
+      `);
+      return db;
+    });
+  }
+  return dbPromise;
+}
+
+async function setCacheValue(key: string, value: unknown): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    "INSERT OR REPLACE INTO cache (key, value, cached_at) VALUES (?, ?, ?)",
+    key,
+    JSON.stringify(value),
+    Date.now(),
+  );
+}
+
+async function getCacheValue<T>(key: string): Promise<T | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>(
+    "SELECT value FROM cache WHERE key = ?",
+    key,
+  );
+  if (!row) return null;
+  try {
+    return JSON.parse(row.value) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function cacheRecipes(recipes: Recipe[]): Promise<void> {
+  await setCacheValue("recipes", recipes);
+}
+
+export async function getCachedRecipes(): Promise<Recipe[]> {
+  return (await getCacheValue<Recipe[]>("recipes")) ?? [];
+}
+
+export async function cachePlan(weekStart: string, plan: MealPlan): Promise<void> {
+  await setCacheValue(`plan:${weekStart}`, plan);
+}
+
+export async function getCachedPlan(weekStart: string): Promise<MealPlan | null> {
+  return getCacheValue<MealPlan>(`plan:${weekStart}`);
+}
+
+export async function getCacheAge(key: string): Promise<number | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ cached_at: number }>(
+    "SELECT cached_at FROM cache WHERE key = ?",
+    key,
+  );
+  if (!row) return null;
+  return Date.now() - row.cached_at;
+}

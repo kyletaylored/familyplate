@@ -1,0 +1,37 @@
+---
+title: Meal Planner
+description: The weekly planning grid, auto-fill, and family avoidances.
+---
+
+The planner shows a seven-day grid (Monday through Sunday). Each day can hold a dinner — tap an
+empty slot to pick a recipe, or drag an existing meal card to a different day.
+
+## Auto-fill
+
+**Fill my week** assigns a recipe to every empty day using a scoring algorithm that:
+
+- Respects a configurable complexity budget (lower on weekdays, higher on weekends)
+- Skips anything cooked in the last 14 days, so you don't repeat meals too often
+- Never picks a recipe with a hard "avoid" flag for any family member
+- Prefers recipes that cover food groups you're under-target on for the week
+- Slightly boosts kid-friendly recipes and penalizes recipes with a "dislike" flag
+
+It picks randomly from the top five highest-scoring candidates each day, so your week doesn't look
+identical every time you fill it.
+
+## Family avoidances
+
+Under **Settings → Family Members**, add each person and their avoidances — an ingredient
+substring plus a severity of "avoid" (hard exclude) or "dislike" (soft penalty). A kid who "avoids"
+shrimp will never be auto-assigned a recipe containing shrimp, and any recipe containing it shows a
+warning flag if you add it manually.
+
+## Publishing to Google Calendar
+
+If you've linked a Google account, **Publish to calendar** creates or updates one event per planned
+dinner, with a reminder set ahead of cook time. See [Calendar Sync](/features/calendar-sync/).
+
+## What's next?
+
+- [Shopping List](/features/shopping-list/)
+- [Kids Mode](/features/kids-mode/)

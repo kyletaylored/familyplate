@@ -1,0 +1,16 @@
+import { cookies } from "next/headers";
+import { invalidateRefreshToken } from "@/lib/auth/jwt";
+import { ok } from "@/lib/api/response";
+
+// Cookie-based logout for the web app (distinct from /api/auth/logout, which
+// is the Bearer-token flow used by the mobile client).
+export async function POST() {
+  const cookieStore = cookies();
+  const refreshToken = cookieStore.get("refreshToken")?.value;
+  if (refreshToken) await invalidateRefreshToken(refreshToken);
+
+  cookieStore.delete("accessToken");
+  cookieStore.delete("refreshToken");
+
+  return ok({});
+}

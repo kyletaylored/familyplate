@@ -1,0 +1,34 @@
+---
+title: AI Generation
+description: Generate recipes from a plain-English description using Google Gemini.
+---
+
+Describe the meal you want, and FamilyPlate returns a complete recipe — name, ingredients with
+quantities, step-by-step instructions, and metadata like complexity and food groups.
+
+## Setting up
+
+AI generation requires a Google Gemini API key. Get one at
+[aistudio.google.com/apikey](https://aistudio.google.com/apikey), then add it under
+**Settings → AI Generation**. The key is encrypted at rest (AES-256-GCM) and never returned by the
+API once saved.
+
+## Generating a recipe
+
+From **Recipes → Generate with AI**, describe what you want (e.g. "a quick weeknight chicken
+dinner the kids will eat"), optionally add constraints like "gluten-free" or "under 30 minutes",
+and pick a cuisine. FamilyPlate automatically excludes every family member's "avoid" ingredients
+from the prompt, so generated recipes won't suggest something a kid can't eat.
+
+## If generation fails
+
+If the model returns something that isn't valid JSON, or doesn't match the expected recipe shape,
+you'll see the raw model output along with a **Try again** button — nothing is silently discarded.
+
+## Saving
+
+Review the generated recipe, then **Save recipe** to add it to your library like any other recipe.
+
+## What's next?
+
+- [Recipe Library](/features/recipe-library/)

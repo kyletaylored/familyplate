@@ -1,0 +1,66 @@
+import { ScrollView, View, Text, Pressable } from "react-native";
+import type { ShoppingList, ShoppingItem } from "@familyplate/shared";
+import { useApi } from "@/lib/hooks/use-api";
+import { useShoppingChecks } from "@/lib/hooks/use-shopping-checks";
+import { useTabletLayout } from "@/lib/hooks/use-tablet-layout";
+
+function currentWeekStart(): string {
+  const now = new Date();
+  const day = now.getUTCDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setUTCDate(now.getUTCDate() + diff);
+  return monday.toISOString().slice(0, 10);
+}
+
+function ItemRow({ item, weekStart }: { item: ShoppingItem; weekStart: string }) {
+  const checked = useShoppingChecks((s) => (s.weekStart === weekStart ? !!s.checked[item.name] : false));
+  const toggle = useShoppingChecks((s) => s.toggle);
+
+  return (
+    <Pressable
+      onPress={() => toggle(weekStart, item.name)}
+      className="flex-row items-center gap-2 py-1"
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={`Mark ${item.name} as picked up`}
+    >
+      <View className={`h-5 w-5 items-center justify-center rounded border ${checked ? "border-primary bg-primary" : "border-gray-300"}`}>
+        {checked && <Text className="text-xs text-white">✓</Text>}
+      </View>
+      <Text className={`flex-1 ${checked ? "text-gray-400 line-through" : ""}`}>
+        {item.name} — {item.quantity}
+      </Text>
+      {item.ambiguous && (
+        <View className="rounded-full bg-amber-100 px-2 py-0.5">
+          <Text className="text-[10px] text-amber-800">check amount</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+export default function ShoppingScreen() {
+  const { isTablet } = useTabletLayout();
+  const weekStart = currentWeekStart();
+  const { data: list } = useApi<ShoppingList>(`/api/shopping-list?week_start=${weekStart}`);
+
+  return (
+    <ScrollView>
+      <View className={`gap-4 p-4 ${isTablet ? "flex-row" : ""}`}>
+        <View className="flex-1 gap-1">
+          <Text className="font-semibold">Need to buy ({list?.needToBuy.length ?? 0})</Text>
+          {list?.needToBuy.map((item) => (
+            <ItemRow key={item.name} item={item} weekStart={weekStart} />
+          ))}
+        </View>
+        <View className="flex-1 gap-1">
+          <Text className="font-semibold">Check pantry ({list?.checkPantry.length ?? 0})</Text>
+          {list?.checkPantry.map((item) => (
+            <ItemRow key={item.name} item={item} weekStart={weekStart} />
+          ))}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}

@@ -1,0 +1,157 @@
+import { useState } from "react";
+import { ScrollView, View, Text, TextInput, Pressable, Switch } from "react-native";
+import { useRouter } from "expo-router";
+import { CUISINES } from "@familyplate/shared";
+import type { CatalogItem } from "@familyplate/shared";
+import { apiClient } from "@/lib/api/client";
+
+interface IngredientRow {
+  catalogId: string;
+  name: string;
+  quantity: string;
+}
+
+export default function NewRecipeScreen() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [complexity, setComplexity] = useState(2);
+  const [kidFriendly, setKidFriendly] = useState(true);
+  const [cuisine] = useState<string>(CUISINES[0]);
+  const [ingredientSearch, setIngredientSearch] = useState("");
+  const [ingredientResults, setIngredientResults] = useState<CatalogItem[]>([]);
+  const [ingredientRows, setIngredientRows] = useState<IngredientRow[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  async function searchIngredients(term: string) {
+    setIngredientSearch(term);
+    if (term.trim().length < 1) {
+      setIngredientResults([]);
+      return;
+    }
+    const res = await apiClient.get<CatalogItem[]>(`/api/catalog?search=${encodeURIComponent(term)}`);
+    setIngredientResults(res.data ?? []);
+  }
+
+  function addIngredient(item: CatalogItem) {
+    setIngredientRows((rows) => [...rows, { catalogId: item.id, name: item.name, quantity: "" }]);
+    setIngredientSearch("");
+    setIngredientResults([]);
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    const res = await apiClient.post<{ id: string }>("/api/recipes", {
+      name,
+      description: description || null,
+      instructions: instructions || null,
+      servings: 4,
+      prepMinutes: 10,
+      cookMinutes: 20,
+      complexity,
+      kidFriendly: kidFriendly ? 1 : 0,
+      cuisine,
+      foodGroups: [],
+      tags: [],
+      source: "user",
+      components: [],
+      ingredients: ingredientRows.map((row) => ({ catalogId: row.catalogId, quantity: row.quantity || null })),
+    });
+    setSaving(false);
+    if (res.data) router.replace(`/recipes/${res.data.id}`);
+  }
+
+  return (
+    <ScrollView>
+      <View className="gap-4 p-4">
+        <TextInput
+          className="rounded-md border border-gray-300 px-3 py-2"
+          placeholder="Recipe name"
+          value={name}
+          onChangeText={setName}
+        />
+        <TextInput
+          className="rounded-md border border-gray-300 px-3 py-2"
+          placeholder="Description"
+          value={description}
+          onChangeText={setDescription}
+          multiline
+        />
+
+        <View className="flex-row items-center gap-2">
+          <Switch value={kidFriendly} onValueChange={setKidFriendly} />
+          <Text>Kid-friendly</Text>
+        </View>
+
+        <View className="gap-1">
+          <Text className="font-semibold">Complexity</Text>
+          <View className="flex-row gap-2">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Pressable
+                key={n}
+                onPress={() => setComplexity(n)}
+                className={`h-9 w-9 items-center justify-center rounded-full border ${
+                  complexity === n ? "border-primary bg-primary" : "border-gray-300"
+                }`}
+                accessibilityRole="button"
+                accessibilityLabel={`Complexity ${n}`}
+              >
+                <Text className={complexity === n ? "text-white" : ""}>{n}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View className="gap-1">
+          <Text className="font-semibold">Ingredients</Text>
+          <TextInput
+            className="rounded-md border border-gray-300 px-3 py-2"
+            placeholder="Search ingredients..."
+            value={ingredientSearch}
+            onChangeText={searchIngredients}
+          />
+          {ingredientResults.map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() => addIngredient(item)}
+              className="rounded-md border border-gray-300 px-3 py-1.5"
+            >
+              <Text>{item.name}</Text>
+            </Pressable>
+          ))}
+          {ingredientRows.map((row, index) => (
+            <View key={index} className="flex-row items-center gap-2">
+              <Text className="flex-1">{row.name}</Text>
+              <TextInput
+                className="w-32 rounded-md border border-gray-300 px-3 py-2"
+                placeholder="Quantity"
+                value={row.quantity}
+                onChangeText={(value) =>
+                  setIngredientRows((rows) => rows.map((r, i) => (i === index ? { ...r, quantity: value } : r)))
+                }
+              />
+            </View>
+          ))}
+        </View>
+
+        <TextInput
+          className="min-h-[120px] rounded-md border border-gray-300 px-3 py-2"
+          placeholder="Instructions (markdown)"
+          value={instructions}
+          onChangeText={setInstructions}
+          multiline
+          textAlignVertical="top"
+        />
+
+        <Pressable
+          onPress={handleSave}
+          disabled={saving || !name.trim()}
+          className="items-center rounded-md bg-primary py-3 disabled:opacity-50"
+        >
+          <Text className="font-semibold text-white">{saving ? "Saving..." : "Save recipe"}</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}

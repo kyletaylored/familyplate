@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Unit tests spin up their own isolated temp SQLite DB (see apps/server/src/test/setup.ts);
+  # these are only needed so `next build` can query the settings table for the root page redirect.
+  DATABASE_PATH: ./data/familyplate.db
+  JWT_SECRET: ci_placeholder_secret_at_least_32_characters
+  NEXTAUTH_SECRET: ci_placeholder_nextauth_secret_32chars
+  ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
+  NEXTAUTH_URL: http://localhost:3000
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @familyplate/shared build
+
+      - name: Lint
+        run: pnpm turbo run lint
+
+      - name: Typecheck
+        run: pnpm turbo run check-types
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @familyplate/shared build
+
+      - name: Run server unit tests
+        run: pnpm --filter server test
+
+      - name: Run mobile unit tests
+        run: pnpm --filter mobile test -- --ci
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @familyplate/shared build
+
+      - name: Run database migrations
+        # `next build` statically renders the root route, which reads the
+        # settings table — the DB (with tables, no seed data needed) must
+        # exist before the build runs.
+        run: pnpm --filter server db:migrate
+
+      - name: Build server
+        run: pnpm --filter server build
+
+      - name: Build docs site
+        run: pnpm --filter site build
+
+  mobile-bundle:
+    name: Mobile bundle check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @familyplate/shared build
+
+      - name: Export web bundle (Metro smoke test)
+        # There's no native build in CI (that's what EAS is for) — exporting
+        # the web target is a fast, dependency-complete way to catch Metro
+        # resolution/babel-config regressions on every push.
+        working-directory: apps/mobile
+        run: npx expo export --platform web

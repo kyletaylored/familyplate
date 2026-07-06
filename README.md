@@ -1,159 +1,107 @@
-# Turborepo starter
+# FamilyPlate
 
-This Turborepo starter is maintained by the Turborepo core team.
+[![CI](https://github.com/kyletaylored/familyplate/actions/workflows/ci.yml/badge.svg)](https://github.com/kyletaylored/familyplate/actions/workflows/ci.yml)
+[![Deploy docs](https://github.com/kyletaylored/familyplate/actions/workflows/deploy-docs.yml/badge.svg)](https://github.com/kyletaylored/familyplate/actions/workflows/deploy-docs.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Using this example
+**Self-hosted family meal planning.** A Docker image runs on any home PC or NAS and serves both a
+web UI and a REST API. A companion mobile app connects to that server by URL and credentials, so
+the whole family can plan meals from their phones — no subscriptions, no third-party cloud, no
+telemetry. Your data stays on hardware you own.
 
-Run the following command:
+📖 **[Read the docs](https://kyletaylored.github.io/familyplate/)** — self-hosting guides, mobile
+app setup, feature docs, and the full API reference.
 
-```sh
-npx create-turbo@latest
+## What's inside
+
+A weekly meal planner with one-tap auto-fill (respects per-family-member food avoidances and a
+configurable weekday/weekend complexity budget), a recipe library, a shopping list generated
+automatically from the week's planned dinners, AI recipe generation via Google Gemini, Google
+Calendar sync, and a locked-down, PIN-protected **Kids Mode** where kids browse kid-friendly
+recipes and vote on dinner.
+
+## Repository structure
+
+This is a pnpm + Turborepo monorepo:
+
+| Path                | What it is                                                                |
+| -------------------- | -------------------------------------------------------------------------- |
+| `apps/server`        | Next.js 14 REST API + web UI, backed by SQLite via Drizzle ORM             |
+| `apps/mobile`        | Expo (React Native) app — connects to a self-hosted server by URL          |
+| `apps/site`          | Astro + Starlight marketing site and documentation                        |
+| `packages/shared`    | Zod schemas, constants, and inferred types shared by the server and mobile app |
+| `docker/`            | Production Dockerfile and docker-compose.yml                              |
+| `.github/workflows/` | CI, tagged-release, and docs-deploy pipelines                             |
+
+Each app has its own `CLAUDE.md` describing its conventions; the root `CLAUDE.md` and
+`.claude/commands/*.md` define the specialist agent context this project was built with. See
+[`apps/site/src/content/docs/reference/prd.md`](apps/site/src/content/docs/reference/prd.md) (also
+published on the [docs site](https://kyletaylored.github.io/familyplate/reference/prd/)) for the
+full engineering spec this project was built from, including every place the shipped build
+deviates from the original plan.
+
+## Quick start (Docker)
+
+```bash
+JWT_SECRET=$(openssl rand -hex 32) \
+NEXTAUTH_SECRET=$(openssl rand -hex 32) \
+ENCRYPTION_KEY=$(openssl rand -hex 16) \
+docker compose -f docker/docker-compose.yml up -d
 ```
 
-## What's inside?
+Then open `http://localhost:3000` and complete the setup wizard. See the
+[self-hosting docs](https://kyletaylored.github.io/familyplate/self-hosting/docker-compose/) for
+the full environment variable reference, NAS-specific guides (Synology, Unraid, TrueNAS SCALE), and
+backup instructions.
 
-This Turborepo includes the following packages/apps:
+## Local development
 
-### Apps and Packages
+Requires Node 20+ and pnpm 9.
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+```bash
+pnpm install
+pnpm --filter @familyplate/shared build
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
+cd apps/server
+cp ../../.env.example .env   # fill in JWT_SECRET, NEXTAUTH_SECRET, ENCRYPTION_KEY
+pnpm db:migrate
+pnpm db:seed                 # ~200 ingredients + 15 recipes, safe to re-run
+pnpm dev
 ```
 
-Without global `turbo`, use your package manager:
+Run the mobile app or docs site the same way, from their own directories:
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm dlx turbo build
-pnpm exec turbo build
+```bash
+pnpm --filter mobile start   # Expo dev server
+pnpm --filter site dev       # Astro dev server
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Testing, linting, building
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Everything runs through Turborepo across all four packages:
 
-```sh
-turbo build --filter=docs
+```bash
+pnpm turbo run lint
+pnpm turbo run check-types
+pnpm turbo run test    # server: Vitest, mobile: Jest (jest-expo + Testing Library)
+pnpm turbo run build
 ```
 
-Without global `turbo`:
+## CI/CD
 
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+- **`ci.yml`** — lint, typecheck, test, and build on every push and pull request, plus an
+  `expo export` bundle smoke test for the mobile app
+- **`release.yml`** — on a `v*.*.*` tag push: re-runs tests, builds and pushes a multi-arch Docker
+  image to GHCR (`ghcr.io/kyletaylored/familyplate`), and cuts a GitHub Release
+- **`deploy-docs.yml`** — builds the docs site and publishes it to GitHub Pages
+
+Cut a release with:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-### Develop
+## License
 
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+[MIT](LICENSE)

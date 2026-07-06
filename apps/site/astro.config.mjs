@@ -22,7 +22,7 @@ export default defineConfig({
       title: "FamilyPlate",
       description: "Self-hosted family meal planning",
       social: {
-        github: "https://github.com/familyplate/familyplate",
+        github: "https://github.com/kyletaylored/familyplate",
       },
       customCss: ["./src/styles/custom.css"],
       sidebar: [
@@ -54,6 +54,7 @@ export default defineConfig({
         },
         { label: "Features", autogenerate: { directory: "features" } },
         { label: "API Reference", autogenerate: { directory: "api" } },
+        { label: "Reference", autogenerate: { directory: "reference" } },
       ],
     }),
     tailwind({ applyBaseStyles: false }),

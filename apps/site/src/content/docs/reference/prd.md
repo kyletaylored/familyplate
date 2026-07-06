@@ -1,4 +1,14 @@
-# FamilyPlate — Master Product Requirements Document
+---
+title: Product Requirements Document
+description: The internal engineering spec FamilyPlate was built from, kept here as a historical reference.
+---
+
+:::note
+This is the internal build specification the team executed against, preserved here for
+historical reference. For user-facing documentation, use the other sections in the sidebar —
+this document describes how the system was built, not how to use it.
+:::
+
 
 **Version:** 4.0 | **Format:** Claude Code execution units | **Monorepo:** Turborepo + pnpm
 
@@ -14,7 +24,7 @@ Phases must be executed in order. Each phase lists its acceptance criteria — C
 
 ---
 
-# Part 1 — Architecture & Repository
+## Part 1 — Architecture & Repository
 
 ## 1.1 Product summary
 
@@ -340,7 +350,7 @@ GOOGLE_CLIENT_SECRET=
 
 ---
 
-# Part 2 — Data Schema
+## Part 2 — Data Schema
 
 ## 2.1 Complete Drizzle schema (`apps/server/src/lib/db/schema.ts`)
 
@@ -605,7 +615,7 @@ const DEFAULT_SETTINGS: Array<{ key: string; value: string }> = [
 
 ---
 
-# Part 3 — Shared Package
+## Part 3 — Shared Package
 
 ## 3.1 `packages/shared/src/constants.ts`
 
@@ -880,7 +890,7 @@ export const PaginatedSchema = <T extends z.ZodType>(itemSchema: T) =>
 
 ---
 
-# Part 4 — API Specification
+## Part 4 — API Specification
 
 ## 4.1 Conventions
 
@@ -985,7 +995,7 @@ This endpoint is idempotent-create: if no `meal_plans` row exists for the given 
 
 ---
 
-# Part 5 — Business Logic
+## Part 5 — Business Logic
 
 ## 5.1 Shopping list aggregation (`lib/shopping/aggregate.ts`)
 
@@ -1207,7 +1217,7 @@ export async function syncWeekToCalendar(
 
 ---
 
-# Part 6 — Claude Code Agent Definitions
+## Part 6 — Claude Code Agent Definitions
 
 ## 6.1 Root `CLAUDE.md`
 
@@ -1725,7 +1735,7 @@ You are the FamilyPlate Code Review Agent. You perform security, performance, an
 
 ---
 
-# Part 7 — Phased Implementation
+## Part 7 — Phased Implementation
 
 ---
 
@@ -2396,7 +2406,7 @@ You are the FamilyPlate Code Review Agent. You perform security, performance, an
 
 ---
 
-# Part 8 — Actual Build Notes, Deviations & CI/CD
+## Part 8 — Actual Build Notes, Deviations & CI/CD
 
 Phases 0–12 above were executed in full, in order, in a single build. This section documents what
 was actually shipped where it differs from the spec above, plus the CI/CD pipeline that was added

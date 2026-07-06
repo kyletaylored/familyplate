@@ -131,6 +131,21 @@ jobs:
       - name: Build shared package
         run: pnpm --filter @familyplate/shared build
 
+      - name: Pre-create NativeWind's generated CSS cache file
+        # Works around https://github.com/nativewind/nativewind/issues/838:
+        # NativeWind's Metro plugin writes the compiled Tailwind output to
+        # node_modules/.cache/nativewind/global.css.<platform>.css mid-build.
+        # Locally, Watchman notices the new file immediately; GitHub-hosted
+        # runners don't have Watchman, so Metro's one-shot file crawl (taken
+        # before the file exists) never learns about it and resolution
+        # fails. Pre-creating an empty placeholder means it's already in
+        # that crawl — NativeWind overwrites it with real content before
+        # Metro's transformer actually reads it.
+        working-directory: apps/mobile
+        run: |
+          mkdir -p node_modules/.cache/nativewind
+          touch node_modules/.cache/nativewind/global.css.web.css
+
       - name: Export web bundle (Metro smoke test)
         # There's no native build in CI (that's what EAS is for) — exporting
         # the web target is a fast, dependency-complete way to catch Metro

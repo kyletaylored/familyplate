@@ -6,6 +6,7 @@
 // page is the only place that uses Tailwind utility classes, so it imports
 // its own entry point directly.
 import "../styles/tailwind.css";
+import SiteHeader from "../components/landing/SiteHeader.astro";
 import Hero from "../components/landing/Hero.astro";
 import Features from "../components/landing/Features.astro";
 import HowItWorks from "../components/landing/HowItWorks.astro";
@@ -26,6 +27,7 @@ import SiteFooter from "../components/landing/SiteFooter.astro";
     />
   </head>
   <body class="font-sans text-gray-900">
+    <SiteHeader />
     <Hero />
     <Features />
     <HowItWorks />

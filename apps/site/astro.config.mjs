@@ -19,7 +19,7 @@ export default defineConfig({
   base,
   integrations: [
     starlight({
-      title: "FamilyPlate",
+      title: "🌿 FamilyPlate",
       description: "Self-hosted family meal planning",
       social: [
         { icon: 'github', label: 'GitHub', href: "https://github.com/kyletaylored/familyplate" }

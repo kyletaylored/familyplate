@@ -1,4 +1,11 @@
 ---
+// @astrojs/tailwind is configured with applyBaseStyles: false (so Tailwind's
+// reset doesn't fight Starlight's own component styles on the docs pages) —
+// which also means nothing anywhere else in the project imports a stylesheet
+// containing the @tailwind directives, so nothing ever got compiled. This
+// page is the only place that uses Tailwind utility classes, so it imports
+// its own entry point directly.
+import "../styles/tailwind.css";
 import Hero from "../components/landing/Hero.astro";
 import Features from "../components/landing/Features.astro";
 import HowItWorks from "../components/landing/HowItWorks.astro";

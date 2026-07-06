@@ -21,9 +21,9 @@ export default defineConfig({
     starlight({
       title: "FamilyPlate",
       description: "Self-hosted family meal planning",
-      social: {
-        github: "https://github.com/kyletaylored/familyplate",
-      },
+      social: [
+        { icon: 'github', label: 'GitHub', href: "https://github.com/kyletaylored/familyplate" }
+      ],
       customCss: ["./src/styles/custom.css"],
       sidebar: [
         {
@@ -52,9 +52,9 @@ export default defineConfig({
             { label: "Android", slug: "mobile-app/android" },
           ],
         },
-        { label: "Features", autogenerate: { directory: "features" } },
-        { label: "API Reference", autogenerate: { directory: "api" } },
-        { label: "Reference", autogenerate: { directory: "reference" } },
+        { label: "Features", items: [{ autogenerate: { directory: "features" } }] },
+        { label: "API Reference", items: [{ autogenerate: { directory: "api" } }] },
+        { label: "Reference", items: [{ autogenerate: { directory: "reference" } }] },
       ],
     }),
     tailwind({ applyBaseStyles: false }),

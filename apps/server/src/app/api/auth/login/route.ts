@@ -8,6 +8,7 @@ import {
   signAccessToken,
   generateRefreshToken,
   storeRefreshToken,
+  refreshTokenExpiry,
 } from "@/lib/auth/jwt";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
@@ -34,7 +35,9 @@ export async function POST(request: NextRequest) {
 
   const accessToken = await signAccessToken(user.id);
   const refreshToken = generateRefreshToken();
-  await storeRefreshToken(refreshToken, user.id);
+  // The mobile app has no "session" concept of its own — always store the
+  // long-lived duration, same as a web "Remember me" login.
+  await storeRefreshToken(refreshToken, user.id, refreshTokenExpiry(true));
 
   return ok({ accessToken, refreshToken });
 }

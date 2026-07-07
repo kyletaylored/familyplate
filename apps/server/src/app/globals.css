@@ -1,6 +1,9 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+/* Keeps the existing JS-based theme (shadcn color/radius tokens, content
+ * globs) as the source of truth during the v4 migration, rather than
+ * rewriting it into the new CSS-native `@theme` syntax right away. */
+@config "../../tailwind.config.ts";
 
 @layer base {
   :root {

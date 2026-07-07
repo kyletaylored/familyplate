@@ -1,6 +1,6 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
-import tailwind from "@astrojs/tailwind";
+import tailwindcss from "@tailwindcss/vite";
 
 // GitHub Pages serves a project repo (not a <user>.github.io repo) under
 // /<repo-name>/, so the site needs `base` set for links and assets to
@@ -58,6 +58,8 @@ export default defineConfig({
         { label: "Reference", items: [{ autogenerate: { directory: "reference" } }] },
       ],
     }),
-    tailwind({ applyBaseStyles: false }),
   ],
+  vite: {
+    plugins: [tailwindcss()],
+  },
 });

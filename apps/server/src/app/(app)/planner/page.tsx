@@ -11,11 +11,12 @@ import { randomUUID } from "node:crypto";
 import { serializeRecipe } from "@/lib/recipes/serialize";
 import type { MealSlot } from "@familyplate/shared";
 
-export default async function PlannerPage({
-  searchParams,
-}: {
-  searchParams: { week?: string };
-}) {
+export default async function PlannerPage(
+  props: {
+    searchParams: Promise<{ week?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const user = await requireUser();
   const weekStart = searchParams.week ?? currentWeekStart();
 

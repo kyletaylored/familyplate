@@ -1,6 +1,11 @@
 FROM node:24-alpine AS base
 RUN apk add --no-cache python3 make g++
-RUN npm install -g pnpm
+# Pin pnpm to the exact version in package.json's "packageManager" field via
+# corepack, rather than an unpinned `npm install -g pnpm` — a newer pnpm
+# major can silently stop reading settings from different config files
+# (e.g. pnpm 10+ no longer reads the "pnpm" key in package.json), causing
+# this image to build differently than local dev without any visible error.
+RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 WORKDIR /app
 
 FROM base AS deps

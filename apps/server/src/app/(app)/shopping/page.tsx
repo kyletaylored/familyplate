@@ -4,11 +4,12 @@ import { aggregateShoppingList } from "@/lib/shopping/aggregate";
 import { currentWeekStart, addWeeks, formatWeekRange } from "@/lib/date";
 import { ShoppingListView } from "./shopping-list-view";
 
-export default async function ShoppingPage({
-  searchParams,
-}: {
-  searchParams: { week?: string };
-}) {
+export default async function ShoppingPage(
+  props: {
+    searchParams: Promise<{ week?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   await requireUser();
   const weekStart = searchParams.week ?? currentWeekStart();
   const list = await aggregateShoppingList(weekStart);

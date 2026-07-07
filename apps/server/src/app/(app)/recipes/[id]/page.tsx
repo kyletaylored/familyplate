@@ -18,7 +18,8 @@ import { AvoidanceFlagList } from "@/components/avoidance-flag";
 import { RatingForm } from "./rating-form";
 import { ImagePicker } from "./image-picker";
 
-export default async function RecipeDetailPage({ params }: { params: { id: string } }) {
+export default async function RecipeDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await requireUser();
 
   const recipe = await db.query.recipes.findFirst({ where: eq(recipesTable.id, params.id) });
@@ -57,7 +58,7 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
       <div className="overflow-hidden rounded-lg border">
         {serialized.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- external Pexels URLs or locally-uploaded files, not optimizable Next assets
-          <img src={serialized.imageUrl} alt={serialized.name} className="h-48 w-full object-cover" />
+          (<img src={serialized.imageUrl} alt={serialized.name} className="h-48 w-full object-cover" />)
         ) : (
           <div className="flex h-32 items-center justify-center bg-secondary text-4xl" aria-hidden>
             🌿
@@ -90,7 +91,6 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
           <AvoidanceFlagList flags={avoidanceFlags} />
         </div>
       </div>
-
       {components.length > 0 && (
         <section>
           <h2 className="mb-2 text-lg font-medium">Components</h2>
@@ -104,7 +104,6 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
           </div>
         </section>
       )}
-
       <section>
         <h2 className="mb-2 text-lg font-medium">Ingredients</h2>
         <details open className="mb-2 rounded-md border p-3">
@@ -132,7 +131,6 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
           </ul>
         </details>
       </section>
-
       {serialized.instructions && (
         <section>
           <h2 className="mb-2 text-lg font-medium">Instructions</h2>
@@ -141,7 +139,6 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
           </div>
         </section>
       )}
-
       <section>
         <h2 className="mb-2 text-lg font-medium">Ratings</h2>
         <ul className="mb-4 space-y-1 text-sm">

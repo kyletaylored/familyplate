@@ -8,6 +8,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -18,6 +19,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
     const formData = new FormData();
     formData.set("username", username);
     formData.set("password", password);
+    formData.set("rememberMe", rememberMe ? "1" : "");
     const result = await loginAction(formData);
     setSubmitting(false);
     if ("error" in result) {
@@ -53,6 +55,14 @@ export function LoginForm({ initialError }: { initialError?: string }) {
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
         />
+      </label>
+      <label className="mb-6 flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={rememberMe}
+          onChange={(e) => setRememberMe(e.target.checked)}
+        />
+        Remember me
       </label>
       <button
         type="submit"

@@ -8,10 +8,8 @@ import { mealPlans, mealPlanEntries } from "@/lib/db/schema";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { planId: string } },
-) {
+export async function POST(request: NextRequest, props: { params: Promise<{ planId: string }> }) {
+  const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
 

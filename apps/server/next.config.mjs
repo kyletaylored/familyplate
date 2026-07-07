@@ -1,19 +1,28 @@
+import { fileURLToPath } from "node:url";
+import { dirname } from "node:path";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
-  experimental: {
-    // OTel's auto-instrumentation packages dynamically require optional
-    // peer instrumentations (e.g. @opentelemetry/winston-transport) that
-    // aren't installed — fine at runtime (they no-op), but webpack tries to
-    // resolve them statically when bundled, producing build-time warnings.
-    // Marking them external skips bundling and uses real Node `require`.
-    serverComponentsExternalPackages: [
-      "better-sqlite3",
-      "@opentelemetry/sdk-node",
-      "@opentelemetry/auto-instrumentations-node",
-    ],
-    instrumentationHook: true,
+  turbopack: {
+    // Next 16's Turbopack root auto-detection walks up looking for
+    // lockfiles and can land on an unrelated one outside this repo entirely
+    // (e.g. a stray package-lock.json in a parent directory holding other,
+    // unrelated projects) — pin it explicitly to this monorepo's root.
+    root: dirname(dirname(__dirname)),
   },
+  // OTel's auto-instrumentation packages dynamically require optional peer
+  // instrumentations (e.g. @opentelemetry/winston-transport) that aren't
+  // installed — fine at runtime (they no-op), but webpack tries to resolve
+  // them statically when bundled, producing build-time warnings. Marking
+  // them external skips bundling and uses real Node `require`.
+  serverExternalPackages: [
+    "better-sqlite3",
+    "@opentelemetry/sdk-node",
+    "@opentelemetry/auto-instrumentations-node",
+  ],
 };
 
 export default nextConfig;

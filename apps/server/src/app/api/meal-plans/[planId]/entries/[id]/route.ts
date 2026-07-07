@@ -10,8 +10,9 @@ import { ErrorCodes } from "@/lib/api/errors";
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { planId: string; id: string } },
+  props: { params: Promise<{ planId: string; id: string }> }
 ) {
+  const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
 
@@ -39,8 +40,9 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { planId: string; id: string } },
+  props: { params: Promise<{ planId: string; id: string }> }
 ) {
+  const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
   const { user } = authResult;

@@ -20,7 +20,6 @@ export function IngredientAutocomplete({
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (term.trim().length < 1) {
-      setResults([]);
       return;
     }
 
@@ -41,12 +40,17 @@ export function IngredientAutocomplete({
     };
   }, [term]);
 
+  // Derived rather than synced via effect — clearing the box should hide
+  // stale results immediately, without waiting on a render->effect->setState
+  // round trip.
+  const visibleResults = term.trim().length < 1 ? [] : results;
+
   return (
     <div className="relative">
       <Input
         value={term}
         onChange={(e) => setTerm(e.target.value)}
-        onFocus={() => results.length > 0 && setOpen(true)}
+        onFocus={() => visibleResults.length > 0 && setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder={placeholder}
         aria-label={placeholder}
@@ -54,10 +58,10 @@ export function IngredientAutocomplete({
       {open && (
         <div className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover text-popover-foreground shadow-md">
           {loading && <div className="px-3 py-2 text-sm text-muted-foreground">Searching...</div>}
-          {!loading && results.length === 0 && (
+          {!loading && visibleResults.length === 0 && (
             <div className="px-3 py-2 text-sm text-muted-foreground">No matches</div>
           )}
-          {results.map((item) => (
+          {visibleResults.map((item) => (
             <button
               key={item.id}
               type="button"

@@ -8,18 +8,19 @@ import { recipes as recipesTable } from "@/lib/db/schema";
 import { and, eq, like, gte, lte, sql } from "drizzle-orm";
 import { serializeRecipe } from "@/lib/recipes/serialize";
 
-export default async function RecipesPage({
-  searchParams,
-}: {
-  searchParams: {
-    search?: string;
-    cuisine?: string;
-    complexity_min?: string;
-    complexity_max?: string;
-    kid_friendly?: string;
-    page?: string;
-  };
-}) {
+export default async function RecipesPage(
+  props: {
+    searchParams: Promise<{
+      search?: string;
+      cuisine?: string;
+      complexity_min?: string;
+      complexity_max?: string;
+      kid_friendly?: string;
+      page?: string;
+    }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   await requireUser();
 
   const conditions = [];

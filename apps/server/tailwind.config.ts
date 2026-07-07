@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 export default {
-  darkMode: ["class"],
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{ts,tsx}",
     "./src/components/**/*.{ts,tsx}",
@@ -58,5 +58,7 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  // tailwindcss-animate (v3 JS plugin API) replaced by the `tw-animate-css`
+  // import in globals.css — see https://github.com/Wombosvideo/tw-animate-css
+  plugins: [],
 } satisfies Config;

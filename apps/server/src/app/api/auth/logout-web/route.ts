@@ -5,7 +5,7 @@ import { ok } from "@/lib/api/response";
 // Cookie-based logout for the web app (distinct from /api/auth/logout, which
 // is the Bearer-token flow used by the mobile client).
 export async function POST() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const refreshToken = cookieStore.get("refreshToken")?.value;
   if (refreshToken) await invalidateRefreshToken(refreshToken);
 

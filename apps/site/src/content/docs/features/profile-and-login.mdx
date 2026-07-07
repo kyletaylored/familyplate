@@ -23,6 +23,14 @@ email to your profile first if you want to use it.
 This is a separate step from connecting Google Calendar (below) — the two use different Google
 permission scopes, so linking one doesn't affect the other.
 
+## Staying signed in
+
+The login page has a **Remember me** checkbox, checked by default. Checked, your session lasts 90
+days; unchecked, 7 days. Either way, the app also silently refreshes your session in the background
+while you're active, so you won't get bounced to the login page mid-session just because a
+short-lived token expired — only a fully expired session (or explicit sign-out) requires logging in
+again.
+
 ## Connecting Google Calendar
 
 On the Profile page, click **Connect** next to Google Calendar to authorize FamilyPlate to create

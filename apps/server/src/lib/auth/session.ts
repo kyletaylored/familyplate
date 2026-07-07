@@ -6,7 +6,7 @@ import { users, type User } from "@/lib/db/schema";
 import { verifyAccessToken } from "./jwt";
 
 export async function getCurrentUser(): Promise<User | null> {
-  const token = cookies().get("accessToken")?.value;
+  const token = (await cookies()).get("accessToken")?.value;
   if (!token) return null;
 
   const payload = await verifyAccessToken(token);

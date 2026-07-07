@@ -7,10 +7,8 @@ import { ErrorCodes } from "@/lib/api/errors";
 
 const AutofillRequestSchema = z.object({ overwriteExisting: z.boolean() });
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { planId: string } },
-) {
+export async function POST(request: NextRequest, props: { params: Promise<{ planId: string }> }) {
+  const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
 

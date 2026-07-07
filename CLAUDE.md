@@ -4,9 +4,10 @@
 
 Self-hosted family meal planning platform. Monorepo with four apps:
 
-- `apps/server` — Next.js 14, SQLite/Drizzle, shadcn/ui, REST API
-- `apps/mobile` — Expo React Native, NativeWind v4, connects to server API
-- `apps/site` — Astro 4 + Starlight, marketing landing page + docs
+- `apps/server` — Next.js 16 (React 19), SQLite/Drizzle, shadcn/ui, Tailwind 4, REST API
+- `apps/mobile` — Expo SDK 51 React Native, NativeWind v4, React 18 — intentionally NOT on the
+  server's React 19, connects to server API
+- `apps/site` — Astro 7 + Starlight, marketing landing page + docs
 - `packages/shared` — Zod schemas, TypeScript types, constants (used by server + mobile)
 
 ## Non-negotiable rules
@@ -75,6 +76,27 @@ pnpm turbo build
   merge them, since login must never grant Calendar scope by default and Calendar-linking must not
   require re-authenticating login. Login only succeeds for a Google email that already matches an
   existing `users.email`; it never self-registers a new account.
+- **Session longevity**: `apps/server/src/middleware.ts` (Node runtime — refresh needs
+  `better-sqlite3`, not Edge-compatible) silently refreshes an expired access token from a still-valid
+  refresh token before a page ever redirects to `/login`. `lib/auth/jwt.ts`'s
+  `refreshTokenExpiry(rememberMe)` controls how long that refresh token lasts (`JWT_REMEMBER_EXPIRY`
+  checked, `JWT_REFRESH_EXPIRY` unchecked); `rotateRefreshToken()` preserves the original session
+  length across rotations so "Remember me" doesn't quietly decay. Don't shorten `JWT_ACCESS_EXPIRY`
+  as a way to force more frequent re-auth — since middleware refreshes it silently, that only adds
+  DB writes, not security; use refresh-token revocation (delete the `refresh_tokens` row) for that.
+- **Mixed React majors across workspaces + pnpm hoisting**: `apps/server` is on React 19,
+  `apps/mobile` on React 18, sharing one pnpm store. Next's own internal type resolution (its
+  bundled styled-jsx types) doesn't declare a direct dependency on `@types/react`, so when it
+  can't find one in its own dependency subtree, pnpm's hoisting can hand it whichever workspace's
+  copy happens to occupy the shared slot — silently producing bogus "cannot be used as a JSX
+  component" errors if it's mobile's React 18 types. Fixed via `packageExtensions` in the root
+  `package.json`'s `"pnpm"` field, injecting `@types/react`/`@types/react-dom` as an explicit
+  dependency of `next` itself (version-ranged, so it survives Next patch/minor bumps) — scoped to
+  that one package, so it doesn't touch mobile's resolution. If a similar "works locally, breaks
+  in a clean install" React-types error resurfaces, check this mechanism actually ran (`grep
+  packageExtensionsChecksum pnpm-lock.yaml`) before assuming something else broke — and note the
+  Dockerfile pins pnpm via corepack (`packageManager` field) specifically because a newer pnpm
+  major silently stops reading this setting from `package.json` (moved to `pnpm-workspace.yaml`).
 
 ## Available specialist agents
 

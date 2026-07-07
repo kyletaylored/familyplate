@@ -9,6 +9,9 @@ import {
   signAccessToken,
   generateRefreshToken,
   storeRefreshToken,
+  accessTokenExpiry,
+  refreshTokenExpiry,
+  durationToSeconds,
 } from "@/lib/auth/jwt";
 
 export async function loginAction(
@@ -16,6 +19,7 @@ export async function loginAction(
 ): Promise<{ error: string } | { success: true }> {
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const rememberMe = formData.get("rememberMe") === "1";
 
   const user = await db.query.users.findFirst({
     where: eq(users.username, username),
@@ -27,22 +31,23 @@ export async function loginAction(
 
   const accessToken = await signAccessToken(user.id);
   const refreshToken = generateRefreshToken();
-  await storeRefreshToken(refreshToken, user.id);
+  const refreshDuration = refreshTokenExpiry(rememberMe);
+  await storeRefreshToken(refreshToken, user.id, refreshDuration);
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   cookieStore.set("accessToken", accessToken, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 15,
+    maxAge: durationToSeconds(accessTokenExpiry()),
   });
   cookieStore.set("refreshToken", refreshToken, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: durationToSeconds(refreshDuration),
   });
 
   return { success: true };

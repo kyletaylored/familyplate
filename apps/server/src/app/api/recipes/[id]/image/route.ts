@@ -9,10 +9,8 @@ import { ErrorCodes } from "@/lib/api/errors";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
 

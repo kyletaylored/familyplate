@@ -276,16 +276,22 @@ familyplate/
 
 | Layer                        | Package                   | Version  |
 | ---------------------------- | ------------------------- | -------- |
-| Framework                    | `next`                    | 14.x     |
+| Framework                    | `next`                    | 16.x (React 19) |
 | UI components                | `shadcn/ui`               | latest   |
-| Styling                      | `tailwindcss`             | 3.x      |
+| Styling                      | `tailwindcss`             | 4.x      |
 | ORM                          | `drizzle-orm`             | latest   |
 | SQLite driver                | `better-sqlite3`          | latest   |
 | JWT                          | `jose`                    | latest   |
 | Password hashing             | `bcryptjs`                | latest   |
-| Input validation             | `zod`                     | 3.x      |
-| Google OAuth                 | `next-auth`               | 4.x      |
+| Input validation             | `zod`                     | 4.x      |
+| Google OAuth                 | `next-auth`               | 4.x (v5 is still beta-only; re-evaluate once stable) |
 | Encryption (API key at rest) | `node:crypto` AES-256-GCM | built-in |
+
+Upgraded from Next 14/React 18/Tailwind 3/Zod 3 in a later pass — see §1.4 for the
+`packageExtensions` note this required, and §5.9 for the session-longevity work that came with
+it. `eslint` is intentionally held at 9.x rather than the newest 10.x: `eslint-config-next`
+16.x's own plugin dependencies (`eslint-plugin-import`, `eslint-plugin-jsx-a11y`,
+`eslint-plugin-react`) don't yet declare support for ESLint 10.
 
 ### `apps/mobile`
 
@@ -306,9 +312,9 @@ familyplate/
 
 | Layer      | Package                       | Version |
 | ---------- | ----------------------------- | ------- |
-| Framework  | `astro`                       | 4.x     |
+| Framework  | `astro`                       | 7.x     |
 | Docs theme | `@astrojs/starlight`          | latest  |
-| Styling    | `@astrojs/tailwind`           | latest  |
+| Styling    | `tailwindcss` via `@tailwindcss/vite` | 4.x (Tailwind's own Vite plugin — `@astrojs/tailwind` never gained Tailwind v4 or Astro 7 support) |
 | Search     | Starlight built-in (Pagefind) | —       |
 
 ### `packages/shared`
@@ -325,8 +331,9 @@ familyplate/
 ```
 DATABASE_PATH=./data/familyplate.db
 JWT_SECRET=                        # min 32 random chars — REQUIRED
-JWT_ACCESS_EXPIRY=15m
-JWT_REFRESH_EXPIRY=30d
+JWT_ACCESS_EXPIRY=1h               # short-lived; middleware silently refreshes it — see §5.9
+JWT_REFRESH_EXPIRY=7d              # un-checked "Remember me" duration
+JWT_REMEMBER_EXPIRY=90d            # checked "Remember me" duration (also used for mobile logins)
 NEXTAUTH_SECRET=                   # min 32 random chars — REQUIRED
 NEXTAUTH_URL=http://localhost:3000 # Full URL server is accessible at
 ENCRYPTION_KEY=                    # 32 random bytes, hex-encoded — encrypts Gemini/Pexels keys at rest
@@ -347,8 +354,9 @@ used for the Gemini key.
 
 ```
 JWT_SECRET=
-JWT_ACCESS_EXPIRY=15m
-JWT_REFRESH_EXPIRY=30d
+JWT_ACCESS_EXPIRY=1h
+JWT_REFRESH_EXPIRY=7d
+JWT_REMEMBER_EXPIRY=90d
 NEXTAUTH_SECRET=
 NEXTAUTH_URL=http://localhost:3000
 ENCRYPTION_KEY=
@@ -1358,8 +1366,40 @@ and `getNodeAutoInstrumentations()`. The exporters read `OTEL_EXPORTER_OTLP_ENDP
 no vendor-specific code path. This is why the same build works against Datadog Agent, a local
 Collector, or any other OTLP receiver; only env vars change. See
 [Observability](/self-hosting/observability/) for concrete recipes, and `next.config.mjs`'s
-`serverComponentsExternalPackages` for why the OTel packages must be excluded from webpack bundling
-(their optional peer instrumentations aren't installed and would otherwise produce build warnings).
+`serverExternalPackages` for why the OTel packages must be excluded from bundling (their optional
+peer instrumentations aren't installed and would otherwise produce build warnings).
+
+## 5.9 Session longevity & "Remember me" (`middleware.ts`, `lib/auth/jwt.ts`)
+
+Two distinct changes, not just longer expiry numbers:
+
+**Silent refresh.** `apps/server/src/middleware.ts` runs on the Node.js runtime (`export const
+config = { runtime: "nodejs" }` — required because token rotation hits `better-sqlite3`, which
+can't run on the Edge runtime) against every app route except `/api/*`, `/login`, and `/setup`. If
+the `accessToken` cookie is missing or expired but a valid `refreshToken` cookie is present, it
+calls the existing `rotateRefreshToken()` and writes the new cookies onto both the outgoing
+response *and* the incoming request (`NextResponse.next({ request })`), so the Server Component
+rendering this same request already sees a valid session — no redirect to `/login`, no extra round
+trip. This is the actual fix for "logged out too often": before this, the only thing standing
+between a user and `/login` was the 15-minute access-token cookie, since nothing ever used the
+still-valid refresh-token cookie to silently mint a new one for the web flow.
+
+**"Remember me."** `storeRefreshToken(token, userId, duration?)` takes an explicit duration instead
+of always reading one env var. `refreshTokenExpiry(rememberMe: boolean)` in `lib/auth/jwt.ts`
+returns `JWT_REMEMBER_EXPIRY` (default `90d`) when checked, `JWT_REFRESH_EXPIRY` (default `7d`,
+shortened from the old `30d` default now that silent refresh covers the common case) when not.
+`LoginForm` and `loginAction` (`(auth)/login/`) pass the checkbox value through; `POST
+/api/auth/login` (the mobile path, which has no "session" UI concept) always uses the remembered
+duration. `JWT_ACCESS_EXPIRY` also moved from `15m` to `1h` — purely to reduce how often middleware
+does the refresh dance, not a security loosening, since refresh tokens are still rotated and
+DB-backed with the same revocation model as before (an invalidated refresh token can no longer
+mint new access tokens even if one is still live).
+
+**Rotation preserves "remembered" duration.** `rotateRefreshToken()` computes the ORIGINAL session
+length (`expiresAt - createdAt` on the row being replaced) and applies that same length to the new
+token, sliding the whole window forward each time — so a "Remember me" login stays remembered
+indefinitely across silent refreshes instead of collapsing to the short default the next time it
+rotates.
 
 ---
 
@@ -2270,8 +2310,9 @@ You are the FamilyPlate Code Review Agent. You perform security, performance, an
       environment:
         DATABASE_PATH: /app/data/familyplate.db
         JWT_SECRET: ${JWT_SECRET}
-        JWT_ACCESS_EXPIRY: ${JWT_ACCESS_EXPIRY:-15m}
-        JWT_REFRESH_EXPIRY: ${JWT_REFRESH_EXPIRY:-30d}
+        JWT_ACCESS_EXPIRY: ${JWT_ACCESS_EXPIRY:-1h}
+        JWT_REFRESH_EXPIRY: ${JWT_REFRESH_EXPIRY:-7d}
+        JWT_REMEMBER_EXPIRY: ${JWT_REMEMBER_EXPIRY:-90d}
         NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
         NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
         ENCRYPTION_KEY: ${ENCRYPTION_KEY}

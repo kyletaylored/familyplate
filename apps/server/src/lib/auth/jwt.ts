@@ -20,12 +20,28 @@ function parseDurationMs(duration: string): number {
   return value * unitMs;
 }
 
+export function accessTokenExpiry(): string {
+  return process.env.JWT_ACCESS_EXPIRY ?? "1h";
+}
+
+// "Remember me" duration for the refresh-token cookie/row; the un-checked
+// default is intentionally shorter than before now that middleware silently
+// refreshes an expired access token as long as this hasn't also expired —
+// see apps/server/src/middleware.ts.
+export function refreshTokenExpiry(rememberMe: boolean): string {
+  if (rememberMe) return process.env.JWT_REMEMBER_EXPIRY ?? "90d";
+  return process.env.JWT_REFRESH_EXPIRY ?? "7d";
+}
+
+export function durationToSeconds(duration: string): number {
+  return Math.round(parseDurationMs(duration) / 1000);
+}
+
 export async function signAccessToken(userId: string): Promise<string> {
-  const expiry = process.env.JWT_ACCESS_EXPIRY ?? "15m";
   return new SignJWT({ userId })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(expiry)
+    .setExpirationTime(accessTokenExpiry())
     .sign(getSecret());
 }
 
@@ -45,12 +61,14 @@ export function generateRefreshToken(): string {
   return randomBytes(32).toString("hex");
 }
 
+// `duration` defaults to the non-remembered expiry; pass `refreshTokenExpiry(true)`
+// for a "Remember me" login.
 export async function storeRefreshToken(
   token: string,
   userId: string,
+  duration?: string,
 ): Promise<void> {
-  const expiry = process.env.JWT_REFRESH_EXPIRY ?? "30d";
-  const expiresAt = new Date(Date.now() + parseDurationMs(expiry)).toISOString();
+  const expiresAt = new Date(Date.now() + parseDurationMs(duration ?? refreshTokenExpiry(false))).toISOString();
   await db.insert(refreshTokens).values({ token, userId, expiresAt });
 }
 
@@ -60,7 +78,7 @@ export async function invalidateRefreshToken(token: string): Promise<void> {
 
 export async function rotateRefreshToken(
   oldToken: string,
-): Promise<{ accessToken: string; refreshToken: string } | null> {
+): Promise<{ accessToken: string; refreshToken: string; refreshExpiresAt: string } | null> {
   const rows = await db
     .select()
     .from(refreshTokens)
@@ -73,9 +91,20 @@ export async function rotateRefreshToken(
     return null;
   }
 
+  // Slide the same original session length forward on each rotation, so a
+  // "Remember me" login stays remembered indefinitely across silent
+  // refreshes instead of collapsing to the short default duration.
+  const createdAtMs = existing.createdAt ? new Date(existing.createdAt).getTime() : Date.now();
+  const originalDurationMs = Math.max(new Date(existing.expiresAt).getTime() - createdAtMs, 0);
+
   await invalidateRefreshToken(oldToken);
   const newRefreshToken = generateRefreshToken();
-  await storeRefreshToken(newRefreshToken, existing.userId);
+  const refreshExpiresAt = new Date(Date.now() + originalDurationMs).toISOString();
+  await db.insert(refreshTokens).values({
+    token: newRefreshToken,
+    userId: existing.userId,
+    expiresAt: refreshExpiresAt,
+  });
   const accessToken = await signAccessToken(existing.userId);
-  return { accessToken, refreshToken: newRefreshToken };
+  return { accessToken, refreshToken: newRefreshToken, refreshExpiresAt };
 }

@@ -14,6 +14,7 @@ export function GoogleCalendarLink({ connected }: { connected: boolean }) {
           </p>
         </div>
         <Button asChild variant={connected ? "outline" : "default"}>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full-page navigation into NextAuth's own route handler, not an app route Link can optimize */}
           <a href="/api/google-auth/signin/google-calendar?callbackUrl=/profile">
             {connected ? "Reconnect" : "Connect"}
           </a>

@@ -9,10 +9,8 @@ import { ErrorCodes } from "@/lib/api/errors";
 
 const UpdatePlanSchema = z.object({ notes: z.string().nullable().optional() });
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { planId: string } },
-) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ planId: string }> }) {
+  const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
 

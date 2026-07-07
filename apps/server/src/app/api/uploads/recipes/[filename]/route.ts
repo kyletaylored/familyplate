@@ -10,10 +10,8 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 // Publicly readable, like the Pexels URLs a recipe image can also point to —
 // these are meal photos, not sensitive data, and mobile's <Image> can't
 // attach the app's auth cookie/header to a plain image request anyway.
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: { filename: string } },
-) {
+export async function GET(_request: NextRequest, props: { params: Promise<{ filename: string }> }) {
+  const params = await props.params;
   const data = readUploadedFile(params.filename);
   if (!data) return new NextResponse("Not found", { status: 404 });
 

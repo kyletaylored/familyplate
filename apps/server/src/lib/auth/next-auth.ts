@@ -7,7 +7,7 @@ import { users } from "@/lib/db/schema";
 import { verifyAccessToken, signAccessToken, generateRefreshToken, storeRefreshToken } from "./jwt";
 
 async function getCurrentAppUserId(): Promise<string | null> {
-  const token = cookies().get("accessToken")?.value;
+  const token = (await cookies()).get("accessToken")?.value;
   if (!token) return null;
   const payload = await verifyAccessToken(token);
   return payload?.userId ?? null;
@@ -18,7 +18,7 @@ async function startAppSession(userId: string): Promise<void> {
   const refreshToken = generateRefreshToken();
   await storeRefreshToken(refreshToken, userId);
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const secure = process.env.NODE_ENV === "production";
   cookieStore.set("accessToken", accessToken, {
     httpOnly: true,

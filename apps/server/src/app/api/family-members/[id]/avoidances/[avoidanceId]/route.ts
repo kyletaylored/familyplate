@@ -8,8 +8,9 @@ import { ErrorCodes } from "@/lib/api/errors";
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string; avoidanceId: string } },
+  props: { params: Promise<{ id: string; avoidanceId: string }> }
 ) {
+  const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
 

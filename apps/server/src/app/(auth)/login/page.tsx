@@ -5,11 +5,12 @@ const ERROR_MESSAGES: Record<string, string> = {
     "No FamilyPlate account matches that Google account. Sign in with your username and password, then link Google from your profile.",
 };
 
-export default function LoginPage({
-  searchParams,
-}: {
-  searchParams: { error?: string };
-}) {
+export default async function LoginPage(
+  props: {
+    searchParams: Promise<{ error?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const googleLoginEnabled = Boolean(process.env.GOOGLE_CLIENT_ID);
   const initialError = searchParams.error
     ? (ERROR_MESSAGES[searchParams.error] ?? "Sign-in failed. Please try again.")
@@ -31,6 +32,7 @@ export default function LoginPage({
               or
               <span className="h-px flex-1 bg-border" />
             </div>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full-page navigation into NextAuth's own route handler, not an app route Link can optimize */}
             <a
               href="/api/google-auth/signin/google-login?callbackUrl=/planner"
               className="flex w-full items-center justify-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"

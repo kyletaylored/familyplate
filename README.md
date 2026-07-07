@@ -45,7 +45,7 @@ deviates from the original plan.
 ```bash
 JWT_SECRET=$(openssl rand -hex 32) \
 NEXTAUTH_SECRET=$(openssl rand -hex 32) \
-ENCRYPTION_KEY=$(openssl rand -hex 16) \
+ENCRYPTION_KEY=$(openssl rand -hex 32) \
 docker compose -f docker/docker-compose.yml up -d
 ```
 

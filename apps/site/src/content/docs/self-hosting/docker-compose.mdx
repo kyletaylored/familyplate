@@ -54,7 +54,9 @@ volumes:
 | `GOOGLE_CLIENT_SECRET`   | No       | Only needed for Google Calendar sync                                 |
 | `OTEL_ENABLED`           | No       | Set to `1` to export telemetry — see [Observability](/self-hosting/observability/) |
 
-Generate secrets with `openssl rand -hex 32` (or `-hex 16` for the 16-byte `ENCRYPTION_KEY`).
+Generate all three secrets the same way: `openssl rand -hex 32`. `ENCRYPTION_KEY` specifically must
+decode to exactly 32 bytes — it's an AES-256-GCM key, not an arbitrary secret string like the JWT
+and NextAuth secrets.
 
 ## Common operations
 

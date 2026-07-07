@@ -19,6 +19,12 @@ Self-hosted family meal planning platform. Monorepo with four apps:
 5. API keys and tokens NEVER logged, never included in API responses
 6. Every new DB column requires a Drizzle migration — never mutate schema.ts without running `drizzle-kit generate`
 7. `packages/shared` has zero platform-specific imports
+8. For `apps/server` UI work, prefer shadcn/ui components over hand-rolled markup. Check the
+   ShadCN Studio MCP tools (`get-component-meta-content` → pick a variant → `get-component-content`)
+   for an existing component/pattern before writing new JSX from scratch — the project has no
+   `components.json`/shadcn CLI set up, so fetched components get hand-ported into
+   `src/components/ui/` matching the existing hand-built-primitive convention (Radix + `cva` + `cn`),
+   not dropped into a separate `components/shadcn-studio/` folder
 
 ## Commands to run things
 
@@ -70,12 +76,22 @@ pnpm turbo build
   auto-instrumentation can patch modules before they're imported. Any new OTel instrumentation
   package must be added to `next.config.mjs`'s `serverComponentsExternalPackages` or webpack will
   try to bundle its optional peer dependencies and warn at build time.
-- **Dual Google OAuth**: "Sign in with Google" (`google-login` provider) and "Connect Google
-  Calendar" (`google-calendar` provider) are separate NextAuth providers in
+- **Dual Google OAuth**: "Sign in with Google" (`google-login` provider) and calendar linking
+  (`google-calendar` provider) are separate NextAuth providers in
   `apps/server/src/lib/auth/next-auth.ts`, sharing one OAuth client but different scopes — never
-  merge them, since login must never grant Calendar scope by default and Calendar-linking must not
-  require re-authenticating login. Login only succeeds for a Google email that already matches an
-  existing `users.email`; it never self-registers a new account.
+  merge the underlying flows/scopes, since login must never grant Calendar scope by default and
+  Calendar-linking must not require re-authenticating login. Login only succeeds for a Google email
+  that already matches an existing `users.email`; it never self-registers a new account. The UI
+  button for the `google-calendar` flow reads "Connect with Google," not "Connect Google
+  Calendar" — Calendar access is just a scope/permission on the Google account, not a separate
+  product in the user's mental model, even though the code keeps it a distinct provider.
+- **Profile avatars**: `users.avatarUrl` (nullable) holds a custom upload; when null, the UI falls
+  back to Gravatar computed from the user's email, then initials. `lib/avatar.ts` (Gravatar hashing,
+  uses `node:crypto`) is server-only — import it from Server Components/API routes and pass the
+  resolved URL down as a prop; `lib/avatar-shared.ts` (`initials()`, no node imports) is what
+  Client Components use instead. Never import `lib/avatar.ts` from a `"use client"` file — node:crypto
+  isn't bundleable for the browser. `components/user-avatar.tsx` takes an already-resolved `src`,
+  it doesn't compute Gravatar itself.
 - **Session longevity**: `apps/server/src/middleware.ts` (Node runtime — refresh needs
   `better-sqlite3`, not Edge-compatible) silently refreshes an expired access token from a still-valid
   refresh token before a page ever redirects to `/login`. `lib/auth/jwt.ts`'s

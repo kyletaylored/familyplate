@@ -16,6 +16,7 @@ export const UserSchema = z.object({
   username: z.string(),
   role: z.string(),
   email: z.string().email().nullable(),
+  avatarUrl: z.string().nullable(),
 });
 export const UpdateProfileSchema = z.object({
   name: z.string().min(1).optional(),

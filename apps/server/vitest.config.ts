@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, configDefaults } from "vitest/config";
 import path from "node:path";
 
 export default defineConfig({
@@ -7,6 +7,10 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     testTimeout: 20000,
     fileParallelism: false,
+    // Next's `output: "standalone"` build copies the whole traced source
+    // tree — including *.test.ts files — into .next/standalone/. Without
+    // this, a local .next/ build artifact makes every test run twice.
+    exclude: [...configDefaults.exclude, "**/.next/**"],
   },
   resolve: {
     alias: {

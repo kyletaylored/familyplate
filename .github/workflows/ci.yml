@@ -15,7 +15,10 @@ env:
   DATABASE_PATH: ./data/familyplate.db
   JWT_SECRET: ci_placeholder_secret_at_least_32_characters
   NEXTAUTH_SECRET: ci_placeholder_nextauth_secret_32chars
-  ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
+  # Must be valid hex decoding to exactly 32 bytes (AES-256-GCM key) — see
+  # apps/server/src/lib/crypto.ts. Unlike the JWT/NextAuth secrets above,
+  # this can't be arbitrary placeholder text.
+  ENCRYPTION_KEY: d014c8826b974c2d8c989618d5e32a8da235186cdeadfbe50ca453b376556e78
   NEXTAUTH_URL: http://localhost:3000
 
 jobs:

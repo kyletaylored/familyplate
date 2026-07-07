@@ -2,8 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 
 interface MemberWithAvoidances {
@@ -16,54 +26,84 @@ interface MemberWithAvoidances {
   avoidances: Array<{ id: string; avoidanceValue: string; severity: string }>;
 }
 
+type Draft = { name: string; icon: string; avatarColor: string; isKid: boolean };
+
+const EMPTY_DRAFT: Draft = { name: "", icon: "", avatarColor: "#6366f1", isKid: false };
+
+function MemberAvatar({ icon, avatarColor }: { icon: string | null; avatarColor: string | null }) {
+  if (icon) {
+    return (
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-2xl" aria-hidden>
+        {icon}
+      </span>
+    );
+  }
+  return (
+    <span
+      className="h-14 w-14 rounded-full"
+      style={{ backgroundColor: avatarColor ?? "#6366f1" }}
+      aria-hidden
+    />
+  );
+}
+
 export function FamilyMembersSection({ members }: { members: MemberWithAvoidances[] }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [newName, setNewName] = useState("");
-  const [newIsKid, setNewIsKid] = useState(false);
   const [avoidanceDrafts, setAvoidanceDrafts] = useState<Record<string, string>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<{ name: string; icon: string; avatarColor: string; isKid: boolean }>({
-    name: "",
-    icon: "",
-    avatarColor: "#6366f1",
-    isKid: false,
-  });
+  const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  async function addMember() {
-    if (!newName.trim()) return;
-    const res = await fetch("/api/family-members", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newName, isKid: newIsKid ? 1 : 0 }),
-    });
-    if (!res.ok) {
-      toast({ title: "Failed to add family member", variant: "destructive" });
-      return;
-    }
-    setNewName("");
-    setNewIsKid(false);
-    router.refresh();
+  const editingMember = members.find((m) => m.id === editingId) ?? null;
+
+  function openAdd() {
+    setEditDraft(EMPTY_DRAFT);
+    setAdding(true);
   }
 
-  async function removeMember(id: string) {
-    await fetch(`/api/family-members/${id}`, { method: "DELETE" });
-    router.refresh();
-  }
-
-  function startEdit(member: MemberWithAvoidances) {
-    setEditingId(member.id);
+  function openEdit(member: MemberWithAvoidances) {
     setEditDraft({
       name: member.name,
       icon: member.icon ?? "",
       avatarColor: member.avatarColor ?? "#6366f1",
       isKid: member.isKid === 1,
     });
+    setEditingId(member.id);
   }
 
-  async function saveEdit(id: string) {
+  function closeDialog() {
+    setAdding(false);
+    setEditingId(null);
+  }
+
+  async function saveAdd() {
     if (!editDraft.name.trim()) return;
-    const res = await fetch(`/api/family-members/${id}`, {
+    setSaving(true);
+    const res = await fetch("/api/family-members", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: editDraft.name,
+        isKid: editDraft.isKid ? 1 : 0,
+        avatarColor: editDraft.avatarColor,
+        icon: editDraft.icon || undefined,
+      }),
+    });
+    setSaving(false);
+    if (!res.ok) {
+      toast({ title: "Failed to add family member", variant: "destructive" });
+      return;
+    }
+    closeDialog();
+    router.refresh();
+  }
+
+  async function saveEdit() {
+    if (!editingId || !editDraft.name.trim()) return;
+    setSaving(true);
+    const res = await fetch(`/api/family-members/${editingId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -73,11 +113,17 @@ export function FamilyMembersSection({ members }: { members: MemberWithAvoidance
         isKid: editDraft.isKid ? 1 : 0,
       }),
     });
+    setSaving(false);
     if (!res.ok) {
       toast({ title: "Failed to save family member", variant: "destructive" });
       return;
     }
-    setEditingId(null);
+    closeDialog();
+    router.refresh();
+  }
+
+  async function removeMember(id: string) {
+    await fetch(`/api/family-members/${id}`, { method: "DELETE" });
     router.refresh();
   }
 
@@ -98,131 +144,135 @@ export function FamilyMembersSection({ members }: { members: MemberWithAvoidance
     router.refresh();
   }
 
+  const dialogOpen = adding || editingId !== null;
+
   return (
-    <div className="space-y-3">
-      {members.map((member) => (
-        <div key={member.id} className="rounded-md border p-3">
-          {editingId === member.id ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="text-sm">
-                  Name
-                  <Input
-                    className="h-8"
-                    value={editDraft.name}
-                    onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
-                  />
-                </label>
-                <label className="text-sm">
-                  Icon
-                  <Input
-                    className="h-8 w-16"
-                    placeholder="🙂"
-                    value={editDraft.icon}
-                    onChange={(e) => setEditDraft((d) => ({ ...d, icon: e.target.value }))}
-                  />
-                </label>
-                <label className="text-sm">
-                  Color
-                  <input
-                    type="color"
-                    className="block h-8 w-10 rounded border"
-                    value={editDraft.avatarColor}
-                    onChange={(e) => setEditDraft((d) => ({ ...d, avatarColor: e.target.value }))}
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={editDraft.isKid}
-                    onChange={(e) => setEditDraft((d) => ({ ...d, isKid: e.target.checked }))}
-                  />
-                  Kid
-                </label>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => saveEdit(member.id)}>
-                  Save
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                {member.icon ? (
-                  <span aria-hidden>{member.icon}</span>
-                ) : (
-                  <span
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: member.avatarColor ?? "#6366f1" }}
-                    aria-hidden
-                  />
-                )}
-                <span className="text-sm font-medium">{member.name}</span>
-                {member.isKid === 1 && (
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">Kid</span>
-                )}
-                {member.userId && (
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-xs">Has login</span>
-                )}
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {members.map((member) => (
+          <Card key={member.id}>
+            <CardHeader className="flex-row items-start justify-between space-y-0 pb-2">
+              <div className="flex items-center gap-3">
+                <MemberAvatar icon={member.icon} avatarColor={member.avatarColor} />
+                <div>
+                  <CardTitle className="text-base">{member.name}</CardTitle>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {member.isKid === 1 && <Badge variant="secondary">Kid</Badge>}
+                    {member.userId && <Badge variant="outline">Has login</Badge>}
+                  </div>
+                </div>
               </div>
               <div className="flex gap-1">
-                <Button variant="ghost" size="sm" onClick={() => startEdit(member)}>
-                  Edit
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(member)}>
+                  <Pencil className="h-4 w-4" />
+                  <span className="sr-only">Edit {member.name}</span>
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => removeMember(member.id)}>
-                  Remove
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeMember(member.id)}>
+                  <Trash2 className="h-4 w-4" />
+                  <span className="sr-only">Remove {member.name}</span>
                 </Button>
               </div>
-            </div>
-          )}
-          <ul className="mt-2 flex flex-wrap gap-1">
-            {member.avoidances.map((avoidance) => (
-              <li
-                key={avoidance.id}
-                className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
-                  avoidance.severity === "avoid" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"
-                }`}
-              >
-                {avoidance.avoidanceValue}
-                <button
-                  type="button"
-                  onClick={() => removeAvoidance(member.id, avoidance.id)}
-                  aria-label={`Remove ${avoidance.avoidanceValue} avoidance for ${member.name}`}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2 flex gap-2">
-            <Input
-              placeholder="Add avoidance"
-              value={avoidanceDrafts[member.id] ?? ""}
-              onChange={(e) => setAvoidanceDrafts((d) => ({ ...d, [member.id]: e.target.value }))}
-              className="h-8 text-sm"
-            />
-            <Button size="sm" variant="outline" onClick={() => addAvoidance(member.id)}>
-              Add
-            </Button>
-          </div>
-        </div>
-      ))}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <ul className="flex flex-wrap gap-1">
+                {member.avoidances.map((avoidance) => (
+                  <li
+                    key={avoidance.id}
+                    className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
+                      avoidance.severity === "avoid" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {avoidance.avoidanceValue}
+                    <button
+                      type="button"
+                      onClick={() => removeAvoidance(member.id, avoidance.id)}
+                      aria-label={`Remove ${avoidance.avoidanceValue} avoidance for ${member.name}`}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+                {member.avoidances.length === 0 && (
+                  <li className="text-xs text-muted-foreground">No avoidances</li>
+                )}
+              </ul>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Add avoidance"
+                  value={avoidanceDrafts[member.id] ?? ""}
+                  onChange={(e) => setAvoidanceDrafts((d) => ({ ...d, [member.id]: e.target.value }))}
+                  className="h-8 text-sm"
+                />
+                <Button size="sm" variant="outline" onClick={() => addAvoidance(member.id)}>
+                  Add
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
 
-      <div className="flex items-end gap-2 rounded-md border p-3">
-        <label className="flex-1 text-sm">
-          New family member
-          <Input value={newName} onChange={(e) => setNewName(e.target.value)} />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={newIsKid} onChange={(e) => setNewIsKid(e.target.checked)} />
-          Kid
-        </label>
-        <Button onClick={addMember}>Add</Button>
+        <button
+          type="button"
+          onClick={openAdd}
+          className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground hover:border-primary hover:text-primary"
+        >
+          <Plus className="h-6 w-6" />
+          Add family member
+        </button>
       </div>
+
+      <Dialog open={dialogOpen} onOpenChange={(open) => !open && closeDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{adding ? "Add family member" : `Edit ${editingMember?.name ?? ""}`}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="block text-sm">
+              Name
+              <Input
+                value={editDraft.name}
+                onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
+              />
+            </label>
+            <div className="flex items-end gap-3">
+              <label className="text-sm">
+                Icon
+                <Input
+                  className="w-20"
+                  placeholder="🙂"
+                  value={editDraft.icon}
+                  onChange={(e) => setEditDraft((d) => ({ ...d, icon: e.target.value }))}
+                />
+              </label>
+              <label className="text-sm">
+                Color
+                <input
+                  type="color"
+                  className="block h-9 w-14 rounded border"
+                  value={editDraft.avatarColor}
+                  onChange={(e) => setEditDraft((d) => ({ ...d, avatarColor: e.target.value }))}
+                />
+              </label>
+              <label className="mb-2 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={editDraft.isKid}
+                  onChange={(e) => setEditDraft((d) => ({ ...d, isKid: e.target.checked }))}
+                />
+                Kid
+              </label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={closeDialog}>
+              Cancel
+            </Button>
+            <Button onClick={adding ? saveAdd : saveEdit} disabled={saving || !editDraft.name.trim()}>
+              {saving ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

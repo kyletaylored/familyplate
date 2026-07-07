@@ -45,9 +45,9 @@ services:
     restart: unless-stopped
 ```
 
-Generate the three secrets on any machine with `openssl rand -hex 32` (and `-hex 16` for
-`ENCRYPTION_KEY`), then paste the values in directly — DSM's Container Manager doesn't read `.env`
-files from a compose project the same way plain Docker Compose does.
+Generate all three secrets on any machine with `openssl rand -hex 32`, then paste the values in
+directly — DSM's Container Manager doesn't read `.env` files from a compose project the same way
+plain Docker Compose does.
 
 ## Start the container
 

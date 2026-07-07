@@ -388,7 +388,8 @@ export const users = sqliteTable("users", {
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("admin"), // 'admin' | 'member'
-  email: text("email").unique(), // nullable — used for "Sign in with Google" matching
+  email: text("email").unique(), // nullable — used for "Sign in with Google" matching and Gravatar lookup
+  avatarUrl: text("avatar_url"), // nullable — custom upload; falls back to Gravatar(email), then initials
   googleRefreshToken: text("google_refresh_token"), // null unless Calendar linked
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
@@ -785,6 +786,7 @@ export const UserSchema = z.object({
   username: z.string(),
   role: z.string(),
   email: z.string().email().nullable(),
+  avatarUrl: z.string().nullable(),
 });
 export const UpdateProfileSchema = z.object({
   name: z.string().min(1).optional(),
@@ -1040,6 +1042,9 @@ export async function requireAuth(
 | POST   | `/api/auth/logout`                                | None | `{ refreshToken: string }`                                                                    | `{}`                                                         |
 | GET    | `/api/auth/me`                                    | JWT  | —                                                                                             | `UserSchema`                                                 |
 | PATCH  | `/api/auth/me`                                    | JWT  | `UpdateProfileSchema`                                                                         | `UserSchema`                                                 |
+| POST   | `/api/profile/avatar`                             | JWT  | `multipart/form-data` (`image` file, JPEG/PNG/WebP, max 5MB)                                  | `{ avatarUrl: string }`                                       |
+| DELETE | `/api/profile/avatar`                             | JWT  | —                                                                                             | `{}`                                                          |
+| GET    | `/api/uploads/avatars/:filename`                  | None | —                                                                                             | Image bytes (public, like a Gravatar URL)                    |
 | GET/POST | `/api/google-auth/signin/google-login`, `/api/google-auth/signin/google-calendar` | None | NextAuth-managed OAuth redirect flows                          | Redirect                                                      |
 | GET    | `/api/recipes`                                    | JWT  | query: search, cuisine, complexity_min, complexity_max, kid_friendly, food_group, page, limit | `PaginatedSchema(RecipeSchema)`                              |
 | POST   | `/api/recipes`                                    | JWT  | `CreateRecipeSchema` + ingredients + components                                               | `RecipeSchema`                                               |
@@ -1400,6 +1405,27 @@ length (`expiresAt - createdAt` on the row being replaced) and applies that same
 token, sliding the whole window forward each time — so a "Remember me" login stays remembered
 indefinitely across silent refreshes instead of collapsing to the short default the next time it
 rotates.
+
+## 5.10 Profile avatars (`lib/avatar.ts`, `lib/avatar-shared.ts`)
+
+Resolution order, implemented by `resolveAvatarSrc()`: a custom upload (`users.avatarUrl`) wins if
+present; otherwise a [Gravatar](https://gravatar.com) computed from the user's email (MD5 hash of
+the trimmed, lowercased address, `?d=404` so a registered-but-imageless email 404s instead of
+returning Gravatar's generic mystery-person image); otherwise nothing, which lets
+`<AvatarImage>`'s built-in Radix fallback-on-error render initials via `<AvatarFallback>`
+(`initials()` in `lib/avatar-shared.ts`).
+
+**Split into two files on purpose.** `lib/avatar.ts` imports `node:crypto` for the MD5 hash and
+must only be imported from Server Components or API routes; `lib/avatar-shared.ts` has no node
+imports and is what Client Components (like the profile page's live upload preview) import
+instead. `components/user-avatar.tsx` never computes Gravatar itself — it takes an already-resolved
+`src` string as a prop, always computed upstream in a server context.
+
+Uploads reuse the recipe-image pattern (`lib/images/uploads.ts`, generalized to a shared
+`saveImage`/`readFile` pair): written to `{dirname(DATABASE_PATH)}/uploads/avatars/`, served back
+publicly (no auth) from `GET /api/uploads/avatars/:filename`, same reasoning as recipe photos —
+not sensitive data, and native `<Image>`/`<Avatar>` components can't attach an auth header to a
+plain image request.
 
 ---
 

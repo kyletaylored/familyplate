@@ -51,7 +51,7 @@ Docker → Add Container, then set:
 - Port: `3000:3000`
 - Path: `/mnt/user/appdata/familyplate/data` → `/app/data`
 - Variables: `DATABASE_PATH=/app/data/familyplate.db`, `JWT_SECRET`, `NEXTAUTH_SECRET`,
-  `ENCRYPTION_KEY` (generate each with `openssl rand -hex 32`, or `-hex 16` for `ENCRYPTION_KEY`)
+  `ENCRYPTION_KEY` (generate all three the same way, with `openssl rand -hex 32`)
 
 ## Access the web UI
 

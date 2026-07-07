@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
     username: user.username,
     role: user.role,
     email: user.email,
+    avatarUrl: user.avatarUrl,
   });
 }
 
@@ -55,6 +56,7 @@ export async function PATCH(request: NextRequest) {
       username: user.username,
       role: user.role,
       email: user.email,
+      avatarUrl: user.avatarUrl,
     });
   }
 
@@ -78,5 +80,6 @@ export async function PATCH(request: NextRequest) {
     username: updated!.username,
     role: updated!.role,
     email: updated!.email,
+    avatarUrl: updated!.avatarUrl,
   });
 }

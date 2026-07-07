@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { getSetting } from "@/lib/db/settings";
 import { SETTING_KEYS } from "@/lib/db/schema";
+import { resolveAvatarSrc } from "@/lib/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { LogoutButton } from "./logout-button";
 
 const NAV_LINKS = [
@@ -15,6 +17,7 @@ const NAV_LINKS = [
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const householdName = (await getSetting(SETTING_KEYS.HOUSEHOLD_NAME)) ?? "Our Family";
+  const avatarSrc = resolveAvatarSrc(user);
 
   return (
     <div className="flex min-h-screen">
@@ -37,9 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           href="/profile"
           className="mt-4 flex items-center gap-2 rounded-md border p-2 text-sm hover:bg-accent hover:text-accent-foreground"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-            {user.name.charAt(0).toUpperCase()}
-          </span>
+          <UserAvatar name={user.name} src={avatarSrc} size="sm" />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">{user.name}</span>
             <span className="text-xs text-muted-foreground">View profile</span>
@@ -51,7 +52,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <p className="font-semibold">{householdName}</p>
         </header>
         <header className="hidden items-center justify-end gap-3 border-b bg-card px-6 py-3 md:flex">
-          <Link href="/profile" className="text-sm text-muted-foreground hover:text-foreground">
+          <Link
+            href="/profile"
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <UserAvatar name={user.name} src={avatarSrc} size="sm" />
             {user.name}
           </Link>
           <LogoutButton />

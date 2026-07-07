@@ -1,16 +1,24 @@
 ---
 title: Profile & Sign-in
-description: Manage your account, sign in with Google, and connect Google Calendar.
+description: Manage your account and profile photo, sign in with Google, and connect Google Calendar.
 ---
 
-Your account details live on the Profile page, reached by clicking your name in the sidebar or top
-bar — previously just static text, now a link.
+Your account details live on the Profile page, reached by clicking your name (and avatar) in the
+sidebar or top bar.
+
+## Profile photo
+
+Click the camera icon on your avatar to upload a photo (JPEG, PNG, or WebP, up to 5MB). If you
+haven't uploaded one, your account uses your [Gravatar](https://gravatar.com) — the picture
+associated with your email address on that service, if any — falling back to your initials if
+neither is set. Uploading your own photo always takes priority over Gravatar; use **Remove photo**
+to go back to it.
 
 ## Editing your profile
 
 Update your name, add or change your email address, and change your password (your current
 password is required to set a new one). Email isn't required, but adding one is what lets
-"Sign in with Google" recognize your account — see below.
+"Sign in with Google" recognize your account (see below) and is what Gravatar looks up your photo by.
 
 ## Sign in with Google
 
@@ -20,7 +28,7 @@ login page. It only works if the Google account's email matches the email on you
 profile — it's a login shortcut for an existing account, not a way to create a new one. Add your
 email to your profile first if you want to use it.
 
-This is a separate step from connecting Google Calendar (below) — the two use different Google
+This is a separate step from connecting your calendar (below) — the two use different Google
 permission scopes, so linking one doesn't affect the other.
 
 ## Staying signed in
@@ -31,10 +39,13 @@ while you're active, so you won't get bounced to the login page mid-session just
 short-lived token expired — only a fully expired session (or explicit sign-out) requires logging in
 again.
 
-## Connecting Google Calendar
+## Connecting your calendar
 
-On the Profile page, click **Connect** next to Google Calendar to authorize FamilyPlate to create
-events on your calendar. See [Calendar Sync](/features/calendar-sync/) for what gets published.
+On the Profile page, under **Calendar sync**, click **Connect with Google** to authorize
+FamilyPlate to create events on your calendar — calendar access is just an extra permission
+granted on your Google account, not a separate product, which is why the button says "Connect
+with Google" rather than something calendar-specific. See
+[Calendar Sync](/features/calendar-sync/) for what gets published.
 
 ## What's next?
 

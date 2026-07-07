@@ -8,6 +8,7 @@ export const users = sqliteTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("admin"), // 'admin' | 'member'
   email: text("email").unique(), // nullable — not required for existing installs
+  avatarUrl: text("avatar_url"), // nullable — custom upload; falls back to Gravatar(email), then initials
   googleRefreshToken: text("google_refresh_token"), // null unless Calendar linked
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });

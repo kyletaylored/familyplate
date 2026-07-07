@@ -37,7 +37,7 @@ In the same directory, create a `.env` file with three required secrets:
 ```bash
 JWT_SECRET=$(openssl rand -hex 32)
 NEXTAUTH_SECRET=$(openssl rand -hex 32)
-ENCRYPTION_KEY=$(openssl rand -hex 16)
+ENCRYPTION_KEY=$(openssl rand -hex 32)
 ```
 
 If your shell doesn't support command substitution in a `.env` file, run each `openssl rand` command

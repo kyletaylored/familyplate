@@ -48,10 +48,13 @@ Requires a Bearer token.
 
 ```json
 // Response
-{ "data": { "id": "string", "name": "string", "username": "string", "role": "string", "email": "string | null" }, "error": null }
+{ "data": { "id": "string", "name": "string", "username": "string", "role": "string", "email": "string | null", "avatarUrl": "string | null" }, "error": null }
 ```
 
-Note that `passwordHash` is never included in this or any other response.
+Note that `passwordHash` is never included in this or any other response. `avatarUrl` is the raw
+custom-upload value only — `null` means no custom photo, in which case the UI falls back to
+[Gravatar](https://gravatar.com) computed from `email`, then initials. See
+`POST /api/profile/avatar` below to set it.
 
 ## PATCH /api/auth/me
 
@@ -63,8 +66,26 @@ Requires a Bearer token. Updates name, email, and/or password. `newPassword` req
 { "name": "string?", "email": "string | null?", "currentPassword": "string?", "newPassword": "string?" }
 
 // Response
-{ "data": { "id": "string", "name": "string", "username": "string", "role": "string", "email": "string | null" }, "error": null }
+{ "data": { "id": "string", "name": "string", "username": "string", "role": "string", "email": "string | null", "avatarUrl": "string | null" }, "error": null }
 ```
+
+## POST /api/profile/avatar
+
+Requires a Bearer token. Body is `multipart/form-data` with an `image` field (JPEG, PNG, or WebP,
+max 5MB). Sets `users.avatarUrl` and returns it.
+
+```json
+// Response
+{ "data": { "avatarUrl": "/api/uploads/avatars/abc123-1699999999999.jpg" }, "error": null }
+```
+
+The file is written to disk next to the SQLite database (same volume as recipe photos — see
+[Docker Compose](/self-hosting/docker-compose/)) and served back publicly (no auth) from
+`GET /api/uploads/avatars/:filename`, the same pattern as recipe cover photos.
+
+## DELETE /api/profile/avatar
+
+Requires a Bearer token. Clears `avatarUrl`, reverting to the Gravatar/initials fallback.
 
 ## Google OAuth routes
 

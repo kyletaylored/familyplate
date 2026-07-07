@@ -7,6 +7,7 @@ export const users = sqliteTable("users", {
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("admin"), // 'admin' | 'member'
+  email: text("email").unique(), // nullable — not required for existing installs
   googleRefreshToken: text("google_refresh_token"), // null unless Calendar linked
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
@@ -36,6 +37,10 @@ export const recipes = sqliteTable(
     foodGroups: text("food_groups"), // JSON string[]
     tags: text("tags"), // JSON string[]
     source: text("source").default("user"), // 'user'|'ai'
+    imageUrl: text("image_url"), // nullable — Pexels URL or /api/uploads/... path
+    createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
+      onDelete: "set null",
+    }), // nullable — null for AI-generated recipes with no human author
     createdAt: text("created_at").default(sql`(datetime('now'))`),
     updatedAt: text("updated_at").default(sql`(datetime('now'))`),
   },
@@ -94,6 +99,9 @@ export const mealRatings = sqliteTable(
       .references(() => recipes.id, { onDelete: "cascade" }),
     rating: integer("rating").notNull(), // 1–5
     ratedBy: text("rated_by").notNull(), // 'family' | member name
+    ratedByMemberId: text("rated_by_member_id").references(() => familyMembers.id, {
+      onDelete: "set null",
+    }), // nullable — populated when the rater is a specific linked member
     notes: text("notes"),
     cookedOn: text("cooked_on"), // ISO date
     createdAt: text("created_at").default(sql`(datetime('now'))`),
@@ -141,6 +149,8 @@ export const familyMembers = sqliteTable("family_members", {
   name: text("name").notNull(),
   isKid: integer("is_kid").default(0),
   avatarColor: text("avatar_color").default("#6366f1"), // indigo default
+  icon: text("icon"), // nullable emoji/short label
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }), // nullable — set when this member has a login
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
 
@@ -203,6 +213,8 @@ export const SETTING_KEYS = {
   GCAL_PREP_REMINDER_MINS: "gcal_prep_reminder_minutes",
   GEMINI_API_KEY_ENC: "gemini_api_key_encrypted",
   GEMINI_API_KEY_IV: "gemini_api_key_iv",
+  PEXELS_API_KEY_ENC: "pexels_api_key_encrypted",
+  PEXELS_API_KEY_IV: "pexels_api_key_iv",
   SETUP_COMPLETE: "setup_complete",
 } as const;
 

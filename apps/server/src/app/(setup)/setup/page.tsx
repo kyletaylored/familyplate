@@ -12,6 +12,7 @@ export default function SetupPage() {
   const [householdName, setHouseholdName] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -23,6 +24,7 @@ export default function SetupPage() {
     formData.set("householdName", householdName);
     formData.set("name", name);
     formData.set("username", username);
+    formData.set("email", email);
     formData.set("password", password);
     try {
       await completeSetup(formData);
@@ -35,8 +37,10 @@ export default function SetupPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-secondary/30 px-4">
-      <div className="w-full max-w-md rounded-lg border bg-card p-8 shadow-sm">
-        <h1 className="mb-1 text-2xl font-semibold">Welcome to FamilyPlate</h1>
+      <div className="w-full max-w-md rounded-lg border-t-4 border-t-primary/60 border-x border-b bg-card p-8 shadow-sm">
+        <h1 className="mb-1 flex items-center gap-2 text-2xl font-semibold">
+          <span aria-hidden>🌿</span> Welcome to FamilyPlate
+        </h1>
         <p className="mb-6 text-sm text-muted-foreground">
           Step {step} of 3
         </p>
@@ -84,6 +88,15 @@ export default function SetupPage() {
                 className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Email <span className="font-normal text-muted-foreground">(optional, for password recovery)</span>
+              <input
+                type="email"
+                className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </label>
             <label className="block text-sm font-medium">

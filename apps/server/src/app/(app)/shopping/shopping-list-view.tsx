@@ -3,9 +3,11 @@
 import { useState } from "react";
 import type { ShoppingList, ShoppingItem } from "@familyplate/shared";
 import { Checkbox } from "@/components/ui/checkbox";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 
-function Section({ title, items, checked, onToggle }: {
+function Section({ title, help, items, checked, onToggle }: {
   title: string;
+  help?: string;
   items: ShoppingItem[];
   checked: Record<string, boolean>;
   onToggle: (name: string) => void;
@@ -14,8 +16,9 @@ function Section({ title, items, checked, onToggle }: {
 
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="rounded-md border">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+      <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-medium">
         {title} ({items.length})
+        {help && <InfoTooltip>{help}</InfoTooltip>}
       </summary>
       <ul className="space-y-2 px-4 pb-4">
         {items.map((item) => (
@@ -50,8 +53,20 @@ export function ShoppingListView({ list }: { list: ShoppingList }) {
 
   return (
     <div className="space-y-4">
-      <Section title="Need to buy" items={list.needToBuy} checked={checked} onToggle={toggle} />
-      <Section title="Check pantry" items={list.checkPantry} checked={checked} onToggle={toggle} />
+      <Section
+        title="Need to buy"
+        help="Perishables and fresh ingredients this week's meals require — things you likely don't already have on hand."
+        items={list.needToBuy}
+        checked={checked}
+        onToggle={toggle}
+      />
+      <Section
+        title="Check pantry"
+        help="Shelf-stable staples (oils, spices, grains, canned goods) — check what you already have before adding these to your cart."
+        items={list.checkPantry}
+        checked={checked}
+        onToggle={toggle}
+      />
     </div>
   );
 }

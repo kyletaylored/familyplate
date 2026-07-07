@@ -1,28 +1,14 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { SETTING_KEYS } from "@/lib/db/schema";
 import { getSetting, setSetting } from "@/lib/db/settings";
 import { db } from "@/lib/db/client";
 import { settings } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
-
-function getEncryptionKey(): Buffer {
-  const hex = process.env.ENCRYPTION_KEY;
-  if (!hex) throw new Error("ENCRYPTION_KEY is not set");
-  const key = Buffer.from(hex, "hex");
-  if (key.length !== 32) throw new Error("ENCRYPTION_KEY must be 32 bytes hex-encoded");
-  return key;
-}
+import { encryptSecret, decryptSecret } from "@/lib/crypto";
 
 export async function storeGeminiKey(apiKey: string): Promise<void> {
-  const key = getEncryptionKey();
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const encrypted = Buffer.concat([cipher.update(apiKey, "utf8"), cipher.final()]);
-  const authTag = cipher.getAuthTag();
-
-  const payload = Buffer.concat([encrypted, authTag]).toString("hex");
-  await setSetting(SETTING_KEYS.GEMINI_API_KEY_ENC, payload);
-  await setSetting(SETTING_KEYS.GEMINI_API_KEY_IV, iv.toString("hex"));
+  const { encrypted, iv } = encryptSecret(apiKey);
+  await setSetting(SETTING_KEYS.GEMINI_API_KEY_ENC, encrypted);
+  await setSetting(SETTING_KEYS.GEMINI_API_KEY_IV, iv);
 }
 
 export async function retrieveGeminiKey(): Promise<string | null> {
@@ -31,17 +17,7 @@ export async function retrieveGeminiKey(): Promise<string | null> {
     getSetting(SETTING_KEYS.GEMINI_API_KEY_IV),
   ]);
   if (!encHex || !ivHex) return null;
-
-  const key = getEncryptionKey();
-  const iv = Buffer.from(ivHex, "hex");
-  const payload = Buffer.from(encHex, "hex");
-  const authTag = payload.subarray(payload.length - 16);
-  const encrypted = payload.subarray(0, payload.length - 16);
-
-  const decipher = createDecipheriv("aes-256-gcm", key, iv);
-  decipher.setAuthTag(authTag);
-  const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-  return decrypted.toString("utf8");
+  return decryptSecret(encHex, ivHex);
 }
 
 export async function validateGeminiKey(apiKey: string): Promise<boolean> {

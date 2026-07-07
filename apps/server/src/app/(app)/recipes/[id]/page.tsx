@@ -9,12 +9,14 @@ import {
   ingredients,
   ingredientCatalog,
   mealRatings,
+  familyMembers,
 } from "@/lib/db/schema";
 import { serializeRecipe, getAvgRating } from "@/lib/recipes/serialize";
 import { getAvoidanceFlags } from "@/lib/recipes/filter-by-preferences";
 import { ComplexityBadge } from "@/components/complexity-badge";
 import { AvoidanceFlagList } from "@/components/avoidance-flag";
 import { RatingForm } from "./rating-form";
+import { ImagePicker } from "./image-picker";
 
 export default async function RecipeDetailPage({ params }: { params: { id: string } }) {
   await requireUser();
@@ -22,7 +24,7 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
   const recipe = await db.query.recipes.findFirst({ where: eq(recipesTable.id, params.id) });
   if (!recipe) notFound();
 
-  const [components, recipeIngredients, ratings, avgRating, avoidanceFlags] = await Promise.all([
+  const [components, recipeIngredients, ratings, avgRating, avoidanceFlags, members] = await Promise.all([
     db.select().from(recipeComponents).where(eq(recipeComponents.recipeId, recipe.id)),
     db
       .select({
@@ -39,7 +41,12 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
     db.select().from(mealRatings).where(eq(mealRatings.recipeId, recipe.id)),
     getAvgRating(recipe.id),
     getAvoidanceFlags(recipe.id),
+    db.select().from(familyMembers),
   ]);
+
+  const creator = recipe.createdByMemberId
+    ? members.find((m) => m.id === recipe.createdByMemberId)
+    : undefined;
 
   const serialized = await serializeRecipe(recipe, { withComputed: false });
   const needToBuy = recipeIngredients.filter((i) => NEED_TO_BUY_CATEGORIES.includes(i.category as never));
@@ -47,6 +54,19 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      <div className="overflow-hidden rounded-lg border">
+        {serialized.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external Pexels URLs or locally-uploaded files, not optimizable Next assets
+          <img src={serialized.imageUrl} alt={serialized.name} className="h-48 w-full object-cover" />
+        ) : (
+          <div className="flex h-32 items-center justify-center bg-secondary text-4xl" aria-hidden>
+            🌿
+          </div>
+        )}
+        <div className="flex justify-end border-t bg-card p-2">
+          <ImagePicker recipeId={recipe.id} />
+        </div>
+      </div>
       <div>
         <h1 className="text-2xl font-semibold">{serialized.name}</h1>
         {serialized.description && (
@@ -62,6 +82,9 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
             Prep {serialized.prepMinutes ?? 0}min · Cook {serialized.cookMinutes ?? 0}min · Serves{" "}
             {serialized.servings}
           </span>
+          {creator && (
+            <span className="text-sm text-muted-foreground">Added by {creator.name}</span>
+          )}
         </div>
         <div className="mt-2">
           <AvoidanceFlagList flags={avoidanceFlags} />
@@ -133,7 +156,10 @@ export default async function RecipeDetailPage({ params }: { params: { id: strin
             <li className="text-muted-foreground">No ratings yet.</li>
           )}
         </ul>
-        <RatingForm recipeId={recipe.id} />
+        <RatingForm
+          recipeId={recipe.id}
+          members={members.map((m) => ({ id: m.id, name: m.name }))}
+        />
       </section>
     </div>
   );

@@ -29,6 +29,7 @@ import {
   KidsPickWithRecipeSchema,
   GenerateRecipeRequestSchema,
   GeneratedRecipeSchema,
+  PexelsPhotoSchema,
 } from "./schemas";
 
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
@@ -60,3 +61,4 @@ export type CreateKidsPick = z.infer<typeof CreateKidsPickSchema>;
 export type KidsPickWithRecipe = z.infer<typeof KidsPickWithRecipeSchema>;
 export type GenerateRecipeRequest = z.infer<typeof GenerateRecipeRequestSchema>;
 export type GeneratedRecipe = z.infer<typeof GeneratedRecipeSchema>;
+export type PexelsPhoto = z.infer<typeof PexelsPhotoSchema>;

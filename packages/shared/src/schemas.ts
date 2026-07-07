@@ -15,6 +15,13 @@ export const UserSchema = z.object({
   name: z.string(),
   username: z.string(),
   role: z.string(),
+  email: z.string().email().nullable(),
+});
+export const UpdateProfileSchema = z.object({
+  name: z.string().min(1).optional(),
+  email: z.string().email().nullable().optional(),
+  currentPassword: z.string().optional(),
+  newPassword: z.string().min(8).optional(),
 });
 
 // Avoidance flags (computed, not stored) — declared before RecipeSchema, which references it
@@ -40,6 +47,8 @@ export const RecipeSchema = z.object({
   foodGroups: z.array(z.string()),
   tags: z.array(z.string()),
   source: z.string(),
+  imageUrl: z.string().nullable(),
+  createdByMemberId: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   // Computed fields included in GET responses:
@@ -48,10 +57,13 @@ export const RecipeSchema = z.object({
 });
 export const CreateRecipeSchema = RecipeSchema.omit({
   id: true,
+  createdByMemberId: true, // derived server-side from the authenticated user
   createdAt: true,
   updatedAt: true,
   avgRating: true,
   avoidanceFlags: true,
+}).extend({
+  imageUrl: z.string().nullable().optional(),
 });
 export const UpdateRecipeSchema = CreateRecipeSchema.partial();
 
@@ -98,6 +110,7 @@ export const MealRatingSchema = z.object({
   recipeId: z.string(),
   rating: z.number().min(1).max(5),
   ratedBy: z.string(),
+  ratedByMemberId: z.string().nullable(),
   notes: z.string().nullable(),
   cookedOn: z.string().nullable(),
   createdAt: z.string(),
@@ -105,6 +118,7 @@ export const MealRatingSchema = z.object({
 export const CreateMealRatingSchema = z.object({
   rating: z.number().min(1).max(5),
   ratedBy: z.string(),
+  ratedByMemberId: z.string().nullable().optional(),
   notes: z.string().optional(),
   cookedOn: z.string(),
 });
@@ -166,6 +180,8 @@ export const FamilyMemberSchema = z.object({
   name: z.string(),
   isKid: z.number(),
   avatarColor: z.string(),
+  icon: z.string().nullable(),
+  userId: z.string().nullable(),
   createdAt: z.string(),
   avoidances: z.array(AvoidanceSchema).optional(),
 });
@@ -173,6 +189,7 @@ export const CreateFamilyMemberSchema = z.object({
   name: z.string().min(1),
   isKid: z.number(),
   avatarColor: z.string().optional(),
+  icon: z.string().optional(),
 });
 export const UpdateFamilyMemberSchema = CreateFamilyMemberSchema.partial();
 
@@ -230,6 +247,17 @@ export const GeneratedRecipeSchema = z.object({
 export const UpdateSettingsSchema = z.record(z.string(), z.string());
 export const GeminiKeyRequestSchema = z.object({
   apiKey: z.string().min(1),
+});
+export const PexelsKeyRequestSchema = z.object({
+  apiKey: z.string().min(1),
+});
+
+// Recipe images
+export const PexelsPhotoSchema = z.object({
+  id: z.number(),
+  url: z.string(),
+  thumbnail: z.string(),
+  photographer: z.string(),
 });
 
 // API response envelope

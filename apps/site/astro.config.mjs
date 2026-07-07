@@ -42,6 +42,7 @@ export default defineConfig({
             { label: "Synology NAS", slug: "self-hosting/synology" },
             { label: "Unraid", slug: "self-hosting/unraid" },
             { label: "TrueNAS SCALE", slug: "self-hosting/truenas-scale" },
+            { label: "Observability", slug: "self-hosting/observability" },
           ],
         },
         {

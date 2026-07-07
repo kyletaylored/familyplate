@@ -45,6 +45,7 @@ export async function POST(
     recipeId: params.id,
     rating: parsed.data.rating,
     ratedBy: parsed.data.ratedBy,
+    ratedByMemberId: parsed.data.ratedByMemberId ?? null,
     notes: parsed.data.notes ?? null,
     cookedOn: parsed.data.cookedOn,
   };

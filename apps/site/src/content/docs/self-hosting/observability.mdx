@@ -1,0 +1,71 @@
+---
+title: Observability
+description: Export FamilyPlate metrics, traces, and logs via OpenTelemetry to Datadog, a local Collector, or Prometheus.
+---
+
+FamilyPlate can optionally export metrics and traces using [OpenTelemetry](https://opentelemetry.io/),
+the vendor-neutral standard for observability data. It's off by default — nothing is collected or sent
+anywhere unless you explicitly enable it.
+
+Because FamilyPlate speaks plain OTLP (OpenTelemetry's wire protocol), the same build works with Datadog,
+a self-hosted OpenTelemetry Collector, or any other OTLP-compatible backend — you only need to change
+environment variables, never the image.
+
+## Environment variables
+
+| Variable                      | Required | Description                                                        |
+| ------------------------------ | -------- | -------------------------------------------------------------------- |
+| `OTEL_ENABLED`                 | Yes      | Set to `1` to turn on telemetry export. Unset or any other value = off |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`  | Yes      | The OTLP HTTP endpoint to export to                                  |
+| `OTEL_EXPORTER_OTLP_HEADERS`   | No       | Comma-separated `key=value` headers (e.g. an API key)                |
+| `OTEL_SERVICE_NAME`            | No       | Service name reported to your backend (default `familyplate-server`) |
+
+## Recipe: Datadog Agent
+
+If you already run a [Datadog Agent](https://docs.datadoghq.com/opentelemetry/) with its OTLP intake
+enabled, point FamilyPlate directly at it:
+
+```bash
+OTEL_ENABLED=1
+OTEL_EXPORTER_OTLP_ENDPOINT=http://datadog-agent:4318
+OTEL_SERVICE_NAME=familyplate-server
+```
+
+No Datadog-specific code or SDK is involved — the Agent's OTLP intake accepts the same export
+FamilyPlate sends to any other backend.
+
+## Recipe: local OpenTelemetry Collector
+
+For a fully self-hosted setup, run the bundled [`docker-compose.otel.yml`](https://github.com/kyletaylored/familyplate/blob/main/docker/docker-compose.otel.yml)
+override alongside the main compose file:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d
+```
+
+Then point FamilyPlate at the collector service by name:
+
+```bash
+OTEL_ENABLED=1
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+```
+
+The bundled [`otel-collector-config.yaml`](https://github.com/kyletaylored/familyplate/blob/main/docker/otel-collector-config.yaml)
+is a starting point — edit its exporters to point at your own backend.
+
+## Recipe: Prometheus
+
+Prometheus doesn't accept OTLP push directly, so route through the Collector's `prometheusremotewrite`
+exporter (already configured in the bundled `otel-collector-config.yaml`). Enable Prometheus's
+remote-write receiver:
+
+```bash
+prometheus --config.file=prometheus.yml --web.enable-remote-write-receiver
+```
+
+Metrics FamilyPlate exports over OTLP will then show up in Prometheus under their OpenTelemetry metric
+names.
+
+## What's next?
+
+- [Docker Compose](/self-hosting/docker-compose/) — the full compose reference

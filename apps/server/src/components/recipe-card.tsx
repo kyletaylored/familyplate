@@ -42,7 +42,15 @@ export function RecipeCard({
   }
 
   return (
-    <Card className="flex h-full flex-col">
+    <Card className="flex h-full flex-col overflow-hidden">
+      {recipe.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- external Pexels URLs or locally-uploaded files, not optimizable Next assets
+        <img src={recipe.imageUrl} alt={recipe.name} className="h-32 w-full object-cover" />
+      ) : (
+        <div className="flex h-32 items-center justify-center bg-secondary text-3xl" aria-hidden>
+          🌿
+        </div>
+      )}
       <CardHeader>
         <CardTitle className="text-base">
           <Link href={`/recipes/${recipe.id}`} className="hover:underline">

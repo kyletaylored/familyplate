@@ -1,0 +1,66 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { loginAction } from "./actions";
+
+export function LoginForm({ initialError }: { initialError?: string }) {
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(initialError ?? null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    const formData = new FormData();
+    formData.set("username", username);
+    formData.set("password", password);
+    const result = await loginAction(formData);
+    setSubmitting(false);
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    router.push("/planner");
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      {error && (
+        <p className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <label className="mb-4 block text-sm font-medium">
+        Username
+        <input
+          className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+        />
+      </label>
+      <label className="mb-6 block text-sm font-medium">
+        Password
+        <input
+          type="password"
+          className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+        />
+      </label>
+      <button
+        type="submit"
+        className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+        disabled={submitting || !username.trim() || !password}
+      >
+        {submitting ? "Signing in..." : "Sign in"}
+      </button>
+    </form>
+  );
+}

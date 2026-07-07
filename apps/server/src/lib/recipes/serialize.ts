@@ -41,6 +41,8 @@ export async function serializeRecipe(
     foodGroups: parseJsonArray(recipe.foodGroups),
     tags: parseJsonArray(recipe.tags),
     source: recipe.source ?? "user",
+    imageUrl: recipe.imageUrl ?? null,
+    createdByMemberId: recipe.createdByMemberId ?? null,
     createdAt: recipe.createdAt ?? "",
     updatedAt: recipe.updatedAt ?? "",
   };

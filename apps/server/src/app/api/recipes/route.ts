@@ -5,7 +5,7 @@ import { z } from "zod";
 import { CreateRecipeSchema } from "@familyplate/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { db } from "@/lib/db/client";
-import { recipes, recipeComponents, ingredients } from "@/lib/db/schema";
+import { recipes, recipeComponents, ingredients, familyMembers } from "@/lib/db/schema";
 import { serializeRecipe } from "@/lib/recipes/serialize";
 import { ok, err, paginated } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
@@ -72,6 +72,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const { user } = authResult;
 
   const body = await request.json().catch(() => null);
   const parsed = CreateRecipeBodySchema.safeParse(body);
@@ -81,6 +82,10 @@ export async function POST(request: NextRequest) {
 
   const { components, ingredients: ingredientInputs, ...recipeFields } = parsed.data;
   const recipeId = randomUUID();
+
+  const creatorMember = await db.query.familyMembers.findFirst({
+    where: eq(familyMembers.userId, user.id),
+  });
 
   await db.insert(recipes).values({
     id: recipeId,
@@ -96,6 +101,8 @@ export async function POST(request: NextRequest) {
     foodGroups: JSON.stringify(recipeFields.foodGroups),
     tags: JSON.stringify(recipeFields.tags),
     source: recipeFields.source,
+    imageUrl: recipeFields.imageUrl ?? null,
+    createdByMemberId: creatorMember?.id ?? null,
   });
 
   const componentIds: string[] = [];

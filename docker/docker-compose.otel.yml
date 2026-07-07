@@ -1,0 +1,24 @@
+# Optional override adding a local OpenTelemetry Collector, for self-hosters
+# who want a fully local observability stack instead of sending data to a
+# vendor. Usage:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d
+#
+# Then set OTEL_ENABLED=1 and OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+# in your .env so the familyplate service exports to this collector. Point
+# otel-collector-config.yaml's exporters at your own Prometheus/ELK stack —
+# the bundled config is a starting point, not a complete stack.
+services:
+  familyplate:
+    depends_on:
+      - otel-collector
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: familyplate-otel-collector
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
+    ports:
+      - "4318:4318" # OTLP HTTP
+      - "4317:4317" # OTLP gRPC
+    restart: unless-stopped

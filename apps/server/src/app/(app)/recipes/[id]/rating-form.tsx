@@ -6,23 +6,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 
-export function RatingForm({ recipeId }: { recipeId: string }) {
+export function RatingForm({
+  recipeId,
+  members,
+}: {
+  recipeId: string;
+  members: Array<{ id: string; name: string }>;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [rating, setRating] = useState(5);
-  const [ratedBy, setRatedBy] = useState("");
+  const [ratedByMemberId, setRatedByMemberId] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    const member = members.find((m) => m.id === ratedByMemberId);
     const res = await fetch(`/api/recipes/${recipeId}/ratings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         rating,
-        ratedBy: ratedBy || "family",
+        ratedBy: member?.name ?? "family",
+        ratedByMemberId: member?.id ?? null,
         notes: notes || undefined,
         cookedOn: new Date().toISOString().slice(0, 10),
       }),
@@ -32,7 +40,7 @@ export function RatingForm({ recipeId }: { recipeId: string }) {
       toast({ title: "Failed to add rating", variant: "destructive" });
       return;
     }
-    setRatedBy("");
+    setRatedByMemberId("");
     setNotes("");
     toast({ title: "Rating added" });
     router.refresh();
@@ -54,12 +62,21 @@ export function RatingForm({ recipeId }: { recipeId: string }) {
           ))}
         </select>
       </label>
-      <Input
-        placeholder="Rated by"
-        value={ratedBy}
-        onChange={(e) => setRatedBy(e.target.value)}
-        className="w-32"
-      />
+      <label className="text-sm">
+        Rated by
+        <select
+          value={ratedByMemberId}
+          onChange={(e) => setRatedByMemberId(e.target.value)}
+          className="ml-2 h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+        >
+          <option value="">Family</option>
+          {members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <Input
         placeholder="Notes (optional)"
         value={notes}

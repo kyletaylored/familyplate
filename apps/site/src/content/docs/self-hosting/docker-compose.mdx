@@ -50,6 +50,7 @@ volumes:
 | `NEXTAUTH_URL`           | No       | The full URL the server is reachable at (default `http://localhost:3000`) |
 | `GOOGLE_CLIENT_ID`       | No       | Only needed for Google Calendar sync                                 |
 | `GOOGLE_CLIENT_SECRET`   | No       | Only needed for Google Calendar sync                                 |
+| `OTEL_ENABLED`           | No       | Set to `1` to export telemetry — see [Observability](/self-hosting/observability/) |
 
 Generate secrets with `openssl rand -hex 32` (or `-hex 16` for the 16-byte `ENCRYPTION_KEY`).
 

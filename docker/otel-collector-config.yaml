@@ -1,0 +1,31 @@
+# Example OpenTelemetry Collector config for a fully self-hosted stack —
+# receives OTLP from FamilyPlate and fans it out to Prometheus (metrics) and
+# an OTLP-compatible log/trace backend (e.g. an ELK stack's APM server, or
+# any other OTLP receiver). See docs/self-hosting/observability for usage.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  # Prometheus doesn't accept OTLP push directly — remote-write is its
+  # native push protocol, so point this at your Prometheus's remote-write
+  # receiver (enabled with Prometheus's --web.enable-remote-write-receiver).
+  prometheusremotewrite:
+    endpoint: http://prometheus:9090/api/v1/write
+  # Point this at an ELK/OpenSearch APM server or any other OTLP HTTP
+  # receiver for traces and logs.
+  otlphttp/elastic:
+    endpoint: http://apm-server:8200
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [prometheusremotewrite]
+    traces:
+      receivers: [otlp]
+      exporters: [otlphttp/elastic]

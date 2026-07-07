@@ -329,11 +329,19 @@ JWT_ACCESS_EXPIRY=15m
 JWT_REFRESH_EXPIRY=30d
 NEXTAUTH_SECRET=                   # min 32 random chars — REQUIRED
 NEXTAUTH_URL=http://localhost:3000 # Full URL server is accessible at
-ENCRYPTION_KEY=                    # 32 random bytes, hex-encoded — for Gemini key at rest
-GOOGLE_CLIENT_ID=                  # optional — Calendar only
-GOOGLE_CLIENT_SECRET=              # optional — Calendar only
+ENCRYPTION_KEY=                    # 32 random bytes, hex-encoded — encrypts Gemini/Pexels keys at rest
+GOOGLE_CLIENT_ID=                  # optional — powers BOTH "Sign in with Google" and Calendar linking
+GOOGLE_CLIENT_SECRET=              # optional — see above
+OTEL_ENABLED=                      # optional — "1" to export metrics/traces via OpenTelemetry
+OTEL_EXPORTER_OTLP_ENDPOINT=       # optional — required if OTEL_ENABLED=1
+OTEL_EXPORTER_OTLP_HEADERS=        # optional — comma-separated key=value headers (e.g. an API key)
+OTEL_SERVICE_NAME=familyplate-server # optional
 PORT=3000
 ```
+
+Recipe cover photos (Pexels search + manual upload) don't need an env var — the Pexels API key is
+configured at runtime from Settings and stored encrypted in the `settings` table, the same pattern
+used for the Gemini key.
 
 **`docker/.env` (shipped with repo as `.env.example`):**
 
@@ -346,7 +354,14 @@ NEXTAUTH_URL=http://localhost:3000
 ENCRYPTION_KEY=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+OTEL_ENABLED=
+OTEL_EXPORTER_OTLP_ENDPOINT=
+OTEL_EXPORTER_OTLP_HEADERS=
+OTEL_SERVICE_NAME=
 ```
+
+See [Observability](/self-hosting/observability/) for OpenTelemetry setup recipes (Datadog Agent,
+a local Collector, Prometheus).
 
 ---
 
@@ -365,6 +380,7 @@ export const users = sqliteTable("users", {
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("admin"), // 'admin' | 'member'
+  email: text("email").unique(), // nullable — used for "Sign in with Google" matching
   googleRefreshToken: text("google_refresh_token"), // null unless Calendar linked
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
@@ -400,6 +416,10 @@ export const recipes = sqliteTable("recipes", {
   foodGroups: text("food_groups"), // JSON string[]
   tags: text("tags"), // JSON string[]
   source: text("source").default("user"), // 'user'|'ai'
+  imageUrl: text("image_url"), // nullable — Pexels URL or /api/uploads/... path
+  createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }), // nullable — null for AI-generated recipes with no human author
   createdAt: text("created_at").default(sql`(datetime('now'))`),
   updatedAt: text("updated_at").default(sql`(datetime('now'))`),
 });
@@ -462,6 +482,9 @@ export const mealRatings = sqliteTable("meal_ratings", {
     .references(() => recipes.id, { onDelete: "cascade" }),
   rating: integer("rating").notNull(), // 1–5
   ratedBy: text("rated_by").notNull(), // 'family' | member name
+  ratedByMemberId: text("rated_by_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }), // nullable — populated when the rater is a specific linked member
   notes: text("notes"),
   cookedOn: text("cooked_on"), // ISO date
   createdAt: text("created_at").default(sql`(datetime('now'))`),
@@ -508,9 +531,20 @@ export const familyMembers = sqliteTable("family_members", {
   name: text("name").notNull(),
   isKid: integer("is_kid").default(0),
   avatarColor: text("avatar_color").default("#6366f1"), // indigo default
+  icon: text("icon"), // nullable emoji/short label
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }), // nullable — set when this member has a login
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
 ```
+
+Every login-capable `users` row gets a matching `family_members` row with `userId` pointing back at
+it — the setup wizard creates one for the initial admin, and an idempotent startup backfill
+(`lib/db/backfill.ts`) creates one for any user that predates this link. This is what lets
+`recipes.createdByMemberId` and `meal_ratings.ratedByMemberId` always have someone to point at, and
+is the foundation for eventually letting kids log in with their own credentials or attributing
+chores to a specific member — `family_members` is the first-class household-roster concept;
+`users` is purely the auth/login concept. Not every `family_members` row has a `userId` (most kids
+won't), but every `users` row has exactly one `family_members` row.
 
 ### `member_avoidances`
 
@@ -586,9 +620,15 @@ export const SETTING_KEYS = {
   GCAL_PREP_REMINDER_MINS: "gcal_prep_reminder_minutes",
   GEMINI_API_KEY_ENC: "gemini_api_key_encrypted",
   GEMINI_API_KEY_IV: "gemini_api_key_iv",
+  PEXELS_API_KEY_ENC: "pexels_api_key_encrypted",
+  PEXELS_API_KEY_IV: "pexels_api_key_iv",
   SETUP_COMPLETE: "setup_complete",
 } as const;
 ```
+
+The Gemini and Pexels keys share one AES-256-GCM encrypt/decrypt implementation
+(`lib/crypto.ts` — `encryptSecret`/`decryptSecret`), so a future third API key only needs its own
+pair of `SETTING_KEYS` entries and a thin `store*Key`/`retrieve*Key` wrapper, not a new cipher.
 
 ## 2.4 Default settings (insert on seed)
 
@@ -736,6 +776,13 @@ export const UserSchema = z.object({
   name: z.string(),
   username: z.string(),
   role: z.string(),
+  email: z.string().email().nullable(),
+});
+export const UpdateProfileSchema = z.object({
+  name: z.string().min(1).optional(),
+  email: z.string().email().nullable().optional(),
+  currentPassword: z.string().optional(),
+  newPassword: z.string().min(8).optional(),
 });
 
 // Recipes
@@ -753,6 +800,8 @@ export const RecipeSchema = z.object({
   foodGroups: z.array(z.string()),
   tags: z.array(z.string()),
   source: z.string(),
+  imageUrl: z.string().nullable(),
+  createdByMemberId: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   // Computed fields included in GET responses:
@@ -761,12 +810,26 @@ export const RecipeSchema = z.object({
 });
 export const CreateRecipeSchema = RecipeSchema.omit({
   id: true,
+  createdByMemberId: true, // derived server-side from the authenticated user
   createdAt: true,
   updatedAt: true,
   avgRating: true,
   avoidanceFlags: true,
+}).extend({
+  imageUrl: z.string().nullable().optional(),
 });
 export const UpdateRecipeSchema = CreateRecipeSchema.partial();
+
+// Recipe images
+export const PexelsKeyRequestSchema = z.object({
+  apiKey: z.string().min(1),
+});
+export const PexelsPhotoSchema = z.object({
+  id: z.number(),
+  url: z.string(),
+  thumbnail: z.string(),
+  photographer: z.string(),
+});
 
 // Avoidance flags (computed, not stored)
 export const AvoidanceFlagSchema = z.object({
@@ -847,9 +910,18 @@ export const FamilyMemberSchema = z.object({
   name: z.string(),
   isKid: z.number(),
   avatarColor: z.string(),
+  icon: z.string().nullable(),
+  userId: z.string().nullable(),
   createdAt: z.string(),
   avoidances: z.array(AvoidanceSchema).optional(),
 });
+export const CreateFamilyMemberSchema = z.object({
+  name: z.string().min(1),
+  isKid: z.number(),
+  avatarColor: z.string().optional(),
+  icon: z.string().optional(),
+});
+export const UpdateFamilyMemberSchema = CreateFamilyMemberSchema.partial();
 export const AvoidanceSchema = z.object({
   id: z.string(),
   memberId: z.string(),
@@ -895,7 +967,10 @@ export const PaginatedSchema = <T extends z.ZodType>(itemSchema: T) =>
 ## 4.1 Conventions
 
 **Base path:** All routes under `/api/`  
-**Auth:** All routes require `Authorization: Bearer {accessToken}` except `/api/auth/*` and `/api/health`  
+**Auth:** All routes require `Authorization: Bearer {accessToken}` except `/api/auth/*`, `/api/health`,
+`/api/google-auth/*` (NextAuth-managed OAuth redirects, which run before the app's own JWT exists),
+and `/api/uploads/*` (publicly readable recipe photos — no more sensitive than a Pexels URL, and
+mobile's native `<Image>` can't attach the app's auth cookie/header to a plain image request anyway).  
 **Response envelope:**
 
 ```json
@@ -914,6 +989,7 @@ export const ErrorCodes = {
   INTERNAL: "INTERNAL",
   AI_NOT_CONFIGURED: "AI_NOT_CONFIGURED",
   AI_PARSE_FAILED: "AI_PARSE_FAILED",
+  IMAGES_NOT_CONFIGURED: "IMAGES_NOT_CONFIGURED",
   CALENDAR_ERROR: "CALENDAR_ERROR",
   SETUP_REQUIRED: "SETUP_REQUIRED",
 } as const;
@@ -955,13 +1031,17 @@ export async function requireAuth(
 | POST   | `/api/auth/refresh`                               | None | `{ refreshToken: string }`                                                                    | `AuthTokensSchema`                                           |
 | POST   | `/api/auth/logout`                                | None | `{ refreshToken: string }`                                                                    | `{}`                                                         |
 | GET    | `/api/auth/me`                                    | JWT  | —                                                                                             | `UserSchema`                                                 |
+| PATCH  | `/api/auth/me`                                    | JWT  | `UpdateProfileSchema`                                                                         | `UserSchema`                                                 |
+| GET/POST | `/api/google-auth/signin/google-login`, `/api/google-auth/signin/google-calendar` | None | NextAuth-managed OAuth redirect flows                          | Redirect                                                      |
 | GET    | `/api/recipes`                                    | JWT  | query: search, cuisine, complexity_min, complexity_max, kid_friendly, food_group, page, limit | `PaginatedSchema(RecipeSchema)`                              |
 | POST   | `/api/recipes`                                    | JWT  | `CreateRecipeSchema` + ingredients + components                                               | `RecipeSchema`                                               |
 | GET    | `/api/recipes/:id`                                | JWT  | —                                                                                             | `RecipeSchema` + full ingredients + components               |
 | PATCH  | `/api/recipes/:id`                                | JWT  | `UpdateRecipeSchema`                                                                          | `RecipeSchema`                                               |
 | DELETE | `/api/recipes/:id`                                | JWT  | —                                                                                             | `{}`                                                         |
 | GET    | `/api/recipes/:id/ratings`                        | JWT  | —                                                                                             | `MealRating[]`                                               |
-| POST   | `/api/recipes/:id/ratings`                        | JWT  | `{ rating, ratedBy, notes?, cookedOn }`                                                       | `MealRating`                                                 |
+| POST   | `/api/recipes/:id/ratings`                        | JWT  | `{ rating, ratedBy, ratedByMemberId?, notes?, cookedOn }`                                     | `MealRating`                                                 |
+| POST   | `/api/recipes/:id/image`                          | JWT  | `multipart/form-data` (`image` file, JPEG/PNG/WebP, max 5MB)                                  | `{ imageUrl: string }`                                       |
+| GET    | `/api/uploads/recipes/:filename`                  | None | —                                                                                             | Image bytes (public, like a Pexels URL — not sensitive data) |
 | GET    | `/api/catalog`                                    | JWT  | query: search (min 1 char), category, limit (default 20)                                      | `CatalogItemSchema[]`                                        |
 | POST   | `/api/catalog`                                    | JWT  | `CreateCatalogItemSchema`                                                                     | `CatalogItemSchema`                                          |
 | GET    | `/api/meal-plans`                                 | JWT  | query: week_start (ISO date, required)                                                        | `MealPlanSchema` + entries                                   |
@@ -972,8 +1052,8 @@ export async function requireAuth(
 | POST   | `/api/meal-plans/:id/autofill`                    | JWT  | `{ overwriteExisting: boolean }`                                                              | `MealPlanEntrySchema[]`                                      |
 | GET    | `/api/shopping-list`                              | JWT  | query: week_start (required)                                                                  | `ShoppingListSchema`                                         |
 | GET    | `/api/family-members`                             | JWT  | —                                                                                             | `FamilyMemberSchema[]` (with avoidances)                     |
-| POST   | `/api/family-members`                             | JWT  | `{ name, isKid, avatarColor? }`                                                               | `FamilyMemberSchema`                                         |
-| PATCH  | `/api/family-members/:id`                         | JWT  | Partial create body                                                                           | `FamilyMemberSchema`                                         |
+| POST   | `/api/family-members`                             | JWT  | `CreateFamilyMemberSchema` (`{ name, isKid, avatarColor?, icon? }`)                            | `FamilyMemberSchema`                                         |
+| PATCH  | `/api/family-members/:id`                         | JWT  | `UpdateFamilyMemberSchema` (partial create body)                                               | `FamilyMemberSchema`                                         |
 | DELETE | `/api/family-members/:id`                         | JWT  | —                                                                                             | `{}`                                                         |
 | GET    | `/api/family-members/:id/avoidances`              | JWT  | —                                                                                             | `AvoidanceSchema[]`                                          |
 | POST   | `/api/family-members/:id/avoidances`              | JWT  | `CreateAvoidanceSchema`                                                                       | `AvoidanceSchema`                                            |
@@ -988,6 +1068,9 @@ export async function requireAuth(
 | PATCH  | `/api/settings`                                   | JWT  | `Record<string, string>`                                                                      | `Record<string, string>`                                     |
 | POST   | `/api/settings/gemini-key`                        | JWT  | `{ apiKey: string }`                                                                          | `{ valid: boolean }`                                         |
 | DELETE | `/api/settings/gemini-key`                        | JWT  | —                                                                                             | `{}`                                                         |
+| POST   | `/api/settings/pexels-key`                        | JWT  | `PexelsKeyRequestSchema`                                                                      | `{ valid: boolean }`                                         |
+| DELETE | `/api/settings/pexels-key`                        | JWT  | —                                                                                             | `{}`                                                         |
+| GET    | `/api/images/search`                              | JWT  | query: query (required)                                                                       | `PexelsPhotoSchema[]`                                        |
 
 ## 4.3 `GET /api/meal-plans?week_start=` behavior
 
@@ -1215,6 +1298,69 @@ export async function syncWeekToCalendar(
 
 **Delete hook:** In `DELETE /api/meal-plans/:id/entries/:entryId`, before deleting the row, if `gcalEventId` is set, call `DELETE .../events/{gcalEventId}` (ignore errors).
 
+## 5.6 Dual Google OAuth (`lib/auth/next-auth.ts`)
+
+Two Google OAuth flows share one Google Cloud OAuth client (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`)
+but are registered as two distinct NextAuth providers with different `id`s, scopes, and `signIn`
+callback behavior — they must never be merged into one flow:
+
+- **`google-login`** — scope `openid email profile` only. On success, looks up a `users` row by
+  `email`; if none matches, sign-in is rejected (`return false`, which NextAuth turns into a redirect
+  to `/login?error=AccessDenied`). This is deliberate: it is a login alternative for an existing
+  account, never a self-registration path. If it matches, the callback mints the app's own JWT
+  access/refresh tokens and sets the same httpOnly cookies the username/password login flow uses
+  (`lib/auth/jwt.ts`), then redirects to `callbackUrl`.
+- **`google-calendar`** — scope `openid email profile https://www.googleapis.com/auth/calendar`,
+  plus `access_type: offline, prompt: consent` to force a refresh token on every link. On success,
+  the callback reads the app's own `accessToken` cookie (via `next/headers` `cookies()` — safe inside
+  a NextAuth callback because it runs within the same request's `AsyncLocalStorage` context) to find
+  which app user is currently signed in, then stores `account.refresh_token` onto that user's
+  `users.googleRefreshToken`. If no app session cookie is present, linking fails.
+
+Both flows are reachable at `/api/google-auth/signin/{id}?callbackUrl=...` — the "Sign in with
+Google" link on `/login` uses `google-login`, and "Connect Google Calendar" on `/profile` uses
+`google-calendar`. The `/login` page only renders the Google button when `GOOGLE_CLIENT_ID` is set.
+
+## 5.7 Recipe images (`lib/images/pexels.ts`, `lib/images/uploads.ts`)
+
+Two independent ways to set `recipes.imageUrl`:
+
+**Pexels search** — same encrypted-key-at-rest pattern as the Gemini key (`lib/crypto.ts`):
+
+```typescript
+export async function storePexelsKey(apiKey: string): Promise<void>;
+export async function retrievePexelsKey(): Promise<string | null>;
+export async function validatePexelsKey(apiKey: string): Promise<boolean>;
+export async function searchPexelsPhotos(query: string): Promise<PexelsPhoto[]>;
+// GET https://api.pexels.com/v1/search?query={query}&per_page=12, header Authorization: {key}
+// Maps photo.src.large → url, photo.src.medium → thumbnail
+```
+
+`GET /api/images/search?query=` throws `IMAGES_NOT_CONFIGURED` if no key is stored. Selecting a
+result just `PATCH`es the recipe's `imageUrl` to the chosen Pexels URL directly — no download/proxy.
+
+**Manual upload** — `POST /api/recipes/:id/image` accepts `multipart/form-data` (JPEG/PNG/WebP,
+max 5MB), writes to `{dirname(DATABASE_PATH)}/uploads/recipes/{recipeId}-{timestamp}.{ext}` (next to
+the SQLite file, so it persists inside the same Docker volume — see `familyplate_data` in
+`docker-compose.yml`), and sets `recipes.imageUrl` to `/api/uploads/recipes/{filename}`.
+`GET /api/uploads/recipes/:filename` serves the file back with a resolved-path check against the
+uploads directory to reject path traversal, and is intentionally public (no JWT) — see §4.1.
+
+## 5.8 OpenTelemetry (`lib/telemetry/otel.ts`)
+
+Optional, off by default. `apps/server/src/instrumentation.ts` calls `startOtel()` first (before
+`runStartup()`, so auto-instrumentation can patch `http`/`better-sqlite3`/etc. before the rest of the
+app imports them). `startOtel()` no-ops unless `OTEL_ENABLED=1`.
+
+When enabled, it configures `@opentelemetry/sdk-node` with the OTLP HTTP trace and metric exporters
+and `getNodeAutoInstrumentations()`. The exporters read `OTEL_EXPORTER_OTLP_ENDPOINT` and
+`OTEL_EXPORTER_OTLP_HEADERS` from the environment themselves (standard OTel SDK behavior) — there is
+no vendor-specific code path. This is why the same build works against Datadog Agent, a local
+Collector, or any other OTLP receiver; only env vars change. See
+[Observability](/self-hosting/observability/) for concrete recipes, and `next.config.mjs`'s
+`serverComponentsExternalPackages` for why the OTel packages must be excluded from webpack bundling
+(their optional peer instrumentations aren't installed and would otherwise produce build warnings).
+
 ---
 
 ## Part 6 — Claude Code Agent Definitions
@@ -1231,7 +1377,7 @@ Create at repo root. Claude Code reads this on every session.
 Self-hosted family meal planning platform. Monorepo with four apps:
 
 - `apps/server` — Next.js 14, SQLite/Drizzle, shadcn/ui, REST API
-- `apps/mobile` — Expo React Native, Gluestack UI v2, connects to server API
+- `apps/mobile` — Expo React Native, NativeWind v4, connects to server API
 - `apps/site` — Astro 4 + Starlight, marketing landing page + docs
 - `packages/shared` — Zod schemas, TypeScript types, constants (used by server + mobile)
 
@@ -1244,6 +1390,18 @@ Self-hosted family meal planning platform. Monorepo with four apps:
 5. API keys and tokens NEVER logged, never included in API responses
 6. Every new DB column requires a Drizzle migration — never mutate schema.ts without running `drizzle-kit generate`
 7. `packages/shared` has zero platform-specific imports
+
+## Architecture notes for future changes
+
+- `users` (login/auth) and `family_members` (household roster, attribution target) are deliberately
+  separate tables linked by an optional `family_members.userId` FK — attribute new features (chores,
+  etc.) to `family_members.id`, never `users.id`.
+- Third-party API keys are AES-256-GCM-encrypted at rest via the shared `lib/crypto.ts` helpers —
+  reuse them for any new key type instead of reimplementing the cipher.
+- User-uploaded files live on disk next to the SQLite file so they share its Docker volume, served
+  back through a purpose-built route with a path-traversal check, not `public/`.
+- OpenTelemetry export is env-var-only and vendor-neutral (`OTEL_ENABLED`, `OTEL_EXPORTER_OTLP_*`) —
+  never add vendor-specific telemetry code.
 
 ## Commands to run things
 

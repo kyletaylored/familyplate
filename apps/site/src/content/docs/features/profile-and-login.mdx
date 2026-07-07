@@ -1,0 +1,34 @@
+---
+title: Profile & Sign-in
+description: Manage your account, sign in with Google, and connect Google Calendar.
+---
+
+Your account details live on the Profile page, reached by clicking your name in the sidebar or top
+bar — previously just static text, now a link.
+
+## Editing your profile
+
+Update your name, add or change your email address, and change your password (your current
+password is required to set a new one). Email isn't required, but adding one is what lets
+"Sign in with Google" recognize your account — see below.
+
+## Sign in with Google
+
+If the server has `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` configured (see
+[Docker Compose](/self-hosting/docker-compose/)), a **Sign in with Google** button appears on the
+login page. It only works if the Google account's email matches the email on your FamilyPlate
+profile — it's a login shortcut for an existing account, not a way to create a new one. Add your
+email to your profile first if you want to use it.
+
+This is a separate step from connecting Google Calendar (below) — the two use different Google
+permission scopes, so linking one doesn't affect the other.
+
+## Connecting Google Calendar
+
+On the Profile page, click **Connect** next to Google Calendar to authorize FamilyPlate to create
+events on your calendar. See [Calendar Sync](/features/calendar-sync/) for what gets published.
+
+## What's next?
+
+- [Family](/features/family/)
+- [Calendar Sync](/features/calendar-sync/)

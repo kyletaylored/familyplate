@@ -8,7 +8,7 @@ All endpoints below require `Authorization: Bearer {accessToken}`.
 ## GET /api/settings
 
 Returns every non-sensitive setting as a flat key-value map. Sensitive keys (the kids-mode PIN
-hash, the encrypted Gemini key and its IV) are always excluded.
+hash, the encrypted Gemini/Pexels keys and their IVs) are always excluded.
 
 ```json
 {
@@ -50,6 +50,39 @@ If the key doesn't validate, `valid` is `false` and nothing is stored.
 ## DELETE /api/settings/gemini-key
 
 Clears the stored encrypted key.
+
+## POST /api/settings/pexels-key
+
+Same pattern as the Gemini key — validates against the Pexels API before storing it encrypted.
+Powers recipe cover photo search; see [Recipe Library](/features/recipe-library/#cover-photos).
+
+```json
+// Request
+{ "apiKey": "string" }
+
+// Response
+{ "data": { "valid": true }, "error": null }
+```
+
+## DELETE /api/settings/pexels-key
+
+Clears the stored encrypted key.
+
+## GET /api/images/search
+
+Requires a Bearer token and a configured Pexels key. Query param: `query` (required).
+
+```json
+// Response
+{
+  "data": [
+    { "id": 123, "url": "https://images.pexels.com/...", "thumbnail": "https://images.pexels.com/...", "photographer": "string" }
+  ],
+  "error": null
+}
+```
+
+Returns an `IMAGES_NOT_CONFIGURED` error if no Pexels key is stored.
 
 ## POST /api/settings/kids-pin
 

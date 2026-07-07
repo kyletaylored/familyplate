@@ -48,10 +48,32 @@ Requires a Bearer token.
 
 ```json
 // Response
-{ "data": { "id": "string", "name": "string", "username": "string", "role": "string" }, "error": null }
+{ "data": { "id": "string", "name": "string", "username": "string", "role": "string", "email": "string | null" }, "error": null }
 ```
 
 Note that `passwordHash` is never included in this or any other response.
+
+## PATCH /api/auth/me
+
+Requires a Bearer token. Updates name, email, and/or password. `newPassword` requires
+`currentPassword` to be sent and verified first.
+
+```json
+// Request
+{ "name": "string?", "email": "string | null?", "currentPassword": "string?", "newPassword": "string?" }
+
+// Response
+{ "data": { "id": "string", "name": "string", "username": "string", "role": "string", "email": "string | null" }, "error": null }
+```
+
+## Google OAuth routes
+
+`GET /api/google-auth/signin/google-login?callbackUrl=...` and
+`GET /api/google-auth/signin/google-calendar?callbackUrl=...` are NextAuth-managed redirect flows,
+not JSON APIs — no auth required to start them. `google-login` signs you into FamilyPlate with an
+existing account matched by email (never creates a new one); `google-calendar` links a Google
+account for Calendar sync onto whichever FamilyPlate account is currently signed in. See
+[Profile & Sign-in](/features/profile-and-login/) for the user-facing flow.
 
 ## What's next?
 

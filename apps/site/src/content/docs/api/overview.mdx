@@ -12,8 +12,10 @@ All routes are under `/api/`.
 
 ## Authentication
 
-Every route requires `Authorization: Bearer {accessToken}` **except** `/api/auth/*` and
-`/api/health`. See [Authentication](/api/authentication/) for how to obtain a token.
+Every route requires `Authorization: Bearer {accessToken}` **except** `/api/auth/*`, `/api/health`,
+`/api/google-auth/*` (OAuth redirect flows, which run before an app token exists), and
+`/api/uploads/*` (publicly readable recipe photos). See [Authentication](/api/authentication/) for
+how to obtain a token.
 
 ## Response envelope
 
@@ -35,6 +37,7 @@ Every response — success or failure — uses the same shape:
 | `INTERNAL`           | An unexpected server error                            |
 | `AI_NOT_CONFIGURED`  | No Gemini API key is set                              |
 | `AI_PARSE_FAILED`    | The AI response couldn't be parsed or validated       |
+| `IMAGES_NOT_CONFIGURED` | No Pexels API key is set, or the search failed     |
 | `CALENDAR_ERROR`     | Google Calendar isn't linked, or the API call failed  |
 | `SETUP_REQUIRED`     | The server hasn't completed initial setup             |
 

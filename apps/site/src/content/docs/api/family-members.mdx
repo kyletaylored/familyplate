@@ -17,6 +17,8 @@ Returns every family member with their avoidances embedded.
       "name": "Kid 1",
       "isKid": 1,
       "avatarColor": "#f59e0b",
+      "icon": "string | null",
+      "userId": "string | null",
       "createdAt": "string",
       "avoidances": [{ "id": "string", "avoidanceValue": "shrimp", "severity": "avoid", "reason": null }]
     }
@@ -25,16 +27,23 @@ Returns every family member with their avoidances embedded.
 }
 ```
 
+`userId` is set when this member also has a FamilyPlate login (currently only ever the admin
+created during setup). `icon` is an optional short string (typically an emoji) shown instead of the
+color dot on the [Family](/features/family/) page.
+
 ## POST /api/family-members
 
 ```json
 // Request
-{ "name": "string", "isKid": 0, "avatarColor": "#6366f1" }
+{ "name": "string", "isKid": 0, "avatarColor": "#6366f1", "icon": "string?" }
 ```
+
+`userId` cannot be set through this endpoint — it's only ever assigned by the setup wizard or the
+startup backfill (see the PRD's data schema section).
 
 ## PATCH /api/family-members/:id
 
-Body: any subset of the create fields.
+Body: any subset of the create fields (name, isKid, avatarColor, icon).
 
 ## DELETE /api/family-members/:id
 

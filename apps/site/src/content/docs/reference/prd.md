@@ -1063,6 +1063,7 @@ export async function requireAuth(
 | PATCH  | `/api/meal-plans/:id/entries/:entryId`            | JWT  | Partial `CreateEntrySchema`                                                                   | `MealPlanEntrySchema`                                        |
 | DELETE | `/api/meal-plans/:id/entries/:entryId`            | JWT  | —                                                                                             | `{}`                                                         |
 | POST   | `/api/meal-plans/:id/autofill`                    | JWT  | `{ overwriteExisting: boolean }`                                                              | `MealPlanEntrySchema[]`                                      |
+| GET    | `/api/meal-plans/:id/export`                      | JWT  | —                                                                                             | `.ics` file bytes (`Content-Type: text/calendar`)            |
 | GET    | `/api/shopping-list`                              | JWT  | query: week_start (required)                                                                  | `ShoppingListSchema`                                         |
 | GET    | `/api/family-members`                             | JWT  | —                                                                                             | `FamilyMemberSchema[]` (with avoidances)                     |
 | POST   | `/api/family-members`                             | JWT  | `CreateFamilyMemberSchema` (`{ name, isKid, avatarColor?, icon? }`)                            | `FamilyMemberSchema`                                         |
@@ -1311,6 +1312,18 @@ export async function syncWeekToCalendar(
 
 **Delete hook:** In `DELETE /api/meal-plans/:id/entries/:entryId`, before deleting the row, if `gcalEventId` is set, call `DELETE .../events/{gcalEventId}` (ignore errors).
 
+### 5.5.1 iCal export (`lib/calendar/ical.ts`)
+
+For households that don't want to link a Google account at all, `GET /api/meal-plans/:id/export`
+generates a plain `.ics` file instead of pushing to the Calendar API — a static download rather than
+a live sync (no `gcalEventId`-style linkage, no updates if a meal changes after export). It reuses
+the exact same `computeEventTimes()` helper from `sync.ts` (same `gcal_meal_time` setting, same
+prep+cook duration math, same 30-minute minimum) so the two calendar paths never disagree about when
+a dinner event should actually be. `buildIcs()` hand-rolls a minimal RFC 5545 document: `VCALENDAR` /
+`VEVENT` blocks, TEXT-value escaping (`\`, `;`, `,`, newlines), and 75-octet line folding — no
+external dependency. The planner UI exposes this as an "Export .ics" button alongside "Publish to
+calendar."
+
 ## 5.6 Dual Google OAuth (`lib/auth/next-auth.ts`)
 
 Two Google OAuth flows share one Google Cloud OAuth client (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`)
@@ -1351,6 +1364,8 @@ export async function searchPexelsPhotos(query: string): Promise<PexelsPhoto[]>;
 
 `GET /api/images/search?query=` throws `IMAGES_NOT_CONFIGURED` if no key is stored. Selecting a
 result just `PATCH`es the recipe's `imageUrl` to the chosen Pexels URL directly — no download/proxy.
+The search box (`recipes/[id]/image-picker.tsx`) defaults its query to the recipe's own `name` —
+the most likely useful search term — but stays freely editable before submitting.
 
 **Manual upload** — `POST /api/recipes/:id/image` accepts `multipart/form-data` (JPEG/PNG/WebP,
 max 5MB), writes to `{dirname(DATABASE_PATH)}/uploads/recipes/{recipeId}-{timestamp}.{ext}` (next to
@@ -1358,6 +1373,30 @@ the SQLite file, so it persists inside the same Docker volume — see `familypla
 `docker-compose.yml`), and sets `recipes.imageUrl` to `/api/uploads/recipes/{filename}`.
 `GET /api/uploads/recipes/:filename` serves the file back with a resolved-path check against the
 uploads directory to reject path traversal, and is intentionally public (no JWT) — see §4.1.
+
+### 5.7.1 Recipe structured data (`recipes/[id]/recipe-schema.ts`)
+
+The recipe detail page emits a [schema.org `Recipe`](https://developers.google.com/search/docs/appearance/structured-data/recipe)
+`<script type="application/ld+json">` block so recipes are eligible for Google rich results.
+`buildRecipeJsonLd()` maps the app's data model onto the schema:
+
+- `prepTime`/`cookTime`/`totalTime` — `recipes.prepMinutes`/`cookMinutes` converted to ISO-8601
+  duration (`PT{n}M`); omitted when zero/null rather than emitting `PT0M`.
+- `recipeIngredient` — flat string array from the recipe's ingredient rows.
+- `recipeInstructions` — the stored markdown instructions blob is split into a `HowToStep[]` array
+  (one step per line, stripping leading `1.`/`-`/`*` markers) rather than emitted as a single string,
+  since Google's structured-data guidance prefers a step array. The same line-splitting logic
+  (`parseSteps()`/`toHowToSteps()`) drives both the JSON-LD output and the numbered instructions list
+  rendered on the page, so the two can never drift apart.
+- `aggregateRating` — only included when at least one rating exists (`ratingCount > 0`); Google
+  penalizes markup with a rating claim that can't be verified against visible page content.
+- `author`, `datePublished`, `recipeYield`, `recipeCategory`, `recipeCuisine`, `keywords`, `image`,
+  `url` — mapped directly from the recipe row / creating family member.
+
+The page itself was redesigned around this data: a full-bleed hero image with the image picker
+overlaid in the corner, a meta-info strip (prep/cook time, servings, average rating, complexity,
+cuisine, "Added by {name}"), and a two-column body — a sticky ingredients/need-to-buy sidebar next to
+a numbered instructions list — replacing the earlier flat labeled-sections layout.
 
 ## 5.8 OpenTelemetry (`lib/telemetry/otel.ts`)
 
@@ -2255,10 +2294,10 @@ You are the FamilyPlate Code Review Agent. You perform security, performance, an
 - [ ] 6.5 Implement `src/components/recipe-card.tsx` — two sizes: `default` (full card with all fields) and `compact` (name + complexity dot + cuisine, 64dp height). Displays avoidance flags if present.
 - [ ] 6.6 Implement `src/components/nutrition-panel.tsx` — Client Component. Fetches current week's plan, computes food group coverage vs goals from settings, renders collapsible panel with progress bars.
 - [ ] 6.7 Implement `src/components/planner-grid.tsx` — Client Component. 7-column CSS Grid. Each cell renders 0–n compact RecipeCards. Empty cell shows "+" button. Drag-and-drop between cells using the HTML5 Drag and Drop API (not a library). On drop: call `PATCH /api/meal-plans/:id/entries/:entryId` with new `dayOfWeek`.
-- [ ] 6.8 Implement `src/app/(app)/layout.tsx` — sidebar nav with links to Planner, Recipes, Shopping, Settings. Header with household name and user menu (logout).
-- [ ] 6.9 Implement `src/app/(app)/planner/page.tsx` — Server Component wrapper. Week navigation (prev/next week links). Renders `<PlannerGrid>`, `<NutritionPanel>`, "Fill my week" button (calls autofill endpoint), "Publish to calendar" button (calls calendar sync endpoint).
+- [ ] 6.8 Implement `src/app/(app)/layout.tsx` — sidebar nav with links to Planner, Recipes, Shopping, Family, Settings, plus mobile bottom nav. Both nav lists live in a dedicated `nav-links.tsx` Client Component (`usePathname()`-driven) so the active route is highlighted — `layout.tsx` itself stays a Server Component. Header with household name and user menu (logout).
+- [ ] 6.9 Implement `src/app/(app)/planner/page.tsx` — Server Component wrapper. Week navigation (prev/next week links). Renders `<PlannerGrid>`, `<NutritionPanel>`, "Fill my week" button (calls autofill endpoint), "Publish to calendar" button (calls calendar sync endpoint), and an "Export .ics" link (`GET /api/meal-plans/:id/export`) for households not using Google Calendar.
 - [ ] 6.10 Implement `src/app/(app)/recipes/page.tsx` — paginated recipe library with search input, filter sidebar (cuisine, complexity, kid-friendly, family favorites). Each result renders `<RecipeCard>`.
-- [ ] 6.11 Implement `src/app/(app)/recipes/[id]/page.tsx` — full recipe detail. Components displayed as labeled sections. Ingredients split into "Need to buy" / "Probably have" accordion sections. Markdown instructions (use `react-markdown`). Rating history + add rating form.
+- [ ] 6.11 Implement `src/app/(app)/recipes/[id]/page.tsx` — full recipe detail: hero image with overlaid image picker, meta-info strip (prep/cook time, servings, rating, complexity, cuisine, added-by), two-column ingredients-sidebar/numbered-instructions body, rating history + add rating form, and a schema.org `Recipe` JSON-LD block (see §5.7.1) for Google rich results.
 - [ ] 6.12 Implement `src/app/(app)/recipes/new/page.tsx` — full recipe form. Ingredient rows use `<IngredientAutocomplete>`. "Add new ingredient" option in autocomplete triggers inline catalog creation modal. Component assignment section below ingredients.
 - [ ] 6.13 Implement `src/app/(app)/recipes/generate/page.tsx` — AI generation UI: prompt textarea, constraint chips (multi-select), cuisine select, "Generate" button. Shows recipe preview on success. "Save recipe" and "Try again" buttons. Parse error state shows raw output in `<pre>`.
 - [ ] 6.14 Implement `src/app/(app)/shopping/page.tsx` — week navigation, two accordion sections ("Need to buy" / "Check pantry"). Each item: checkbox (client state), name + quantity, ambiguous flag indicator. "Add item" button. Inline Todoist export button (shown only if token configured).
@@ -2813,6 +2852,15 @@ never asked for a sitemap; shipping a build that crashes to get one wasn't worth
 
 ---
 
+## Planned / proposed (not yet implemented)
+
+- **Chores + system-wide RBAC** — a Chorsee-style chores system (chores with a point/value,
+  per-day assignments, completion + approval workflow) plus a three-tier role model (admin / family
+  manager / household member) enforced across every existing feature, not just chores. This also
+  requires letting family members other than the single admin have their own login. Full data model,
+  API sketch, and open questions are written up as a standalone proposal, not yet built:
+  [`reference/chores-and-rbac-spec`](/reference/chores-and-rbac-spec/).
+
 ## Out of scope — v1
 
 Do not implement or scaffold:
@@ -2825,6 +2873,7 @@ Do not implement or scaffold:
 - Public cloud-hosted version
 - Multiple AI providers beyond Gemini (stubs exist, not wired)
 - Breakfast / lunch / snack Google Calendar events
-- PDF / print export of weekly schedule
+- PDF / print export of weekly schedule — the plain `.ics` export added later (§5.5.1) is a static
+  per-week calendar download, not a printable/PDF schedule; that remains out of scope
 - Social features between FamilyPlate instances
 - Any telemetry or analytics

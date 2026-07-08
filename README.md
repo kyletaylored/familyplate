@@ -15,10 +15,11 @@ app setup, feature docs, and the full API reference.
 ## What's inside
 
 A weekly meal planner with one-tap auto-fill (respects per-family-member food avoidances and a
-configurable weekday/weekend complexity budget), a recipe library, a shopping list generated
-automatically from the week's planned dinners, AI recipe generation via Google Gemini, Google
-Calendar sync, and a locked-down, PIN-protected **Kids Mode** where kids browse kid-friendly
-recipes and vote on dinner.
+configurable weekday/weekend complexity budget), a recipe library with schema.org-structured recipe
+pages (Google rich-results-ready), a shopping list generated automatically from the week's planned
+dinners, AI recipe generation via Google Gemini, Google Calendar sync or a plain .ics export for
+households that don't want to link a calendar, and a locked-down, PIN-protected **Kids Mode** where
+kids browse kid-friendly recipes and vote on dinner.
 
 ## Repository structure
 
@@ -26,7 +27,7 @@ This is a pnpm + Turborepo monorepo:
 
 | Path                | What it is                                                                |
 | -------------------- | -------------------------------------------------------------------------- |
-| `apps/server`        | Next.js 14 REST API + web UI, backed by SQLite via Drizzle ORM             |
+| `apps/server`        | Next.js 16 (React 19) REST API + web UI, backed by SQLite via Drizzle ORM |
 | `apps/mobile`        | Expo (React Native) app — connects to a self-hosted server by URL          |
 | `apps/site`          | Astro + Starlight marketing site and documentation                        |
 | `packages/shared`    | Zod schemas, constants, and inferred types shared by the server and mobile app |

@@ -30,7 +30,7 @@ async function getAccessTokenForUser(userId: string): Promise<string> {
   return json.access_token as string;
 }
 
-function computeEventTimes(
+export function computeEventTimes(
   weekStart: string,
   dayOfWeek: number,
   mealTime: string,

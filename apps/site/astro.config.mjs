@@ -21,6 +21,7 @@ export default defineConfig({
     starlight({
       title: "🌿 FamilyPlate",
       description: "Self-hosted family meal planning",
+      favicon: "/favicon.svg",
       social: [
         { icon: 'github', label: 'GitHub', href: "https://github.com/kyletaylored/familyplate" }
       ],

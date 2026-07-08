@@ -13,6 +13,8 @@ import HowItWorks from "../components/landing/HowItWorks.astro";
 import SelfHostingCTA from "../components/landing/SelfHostingCTA.astro";
 import MobileSection from "../components/landing/MobileSection.astro";
 import SiteFooter from "../components/landing/SiteFooter.astro";
+
+const base = import.meta.env.BASE_URL;
 ---
 
 <!doctype html>
@@ -20,6 +22,7 @@ import SiteFooter from "../components/landing/SiteFooter.astro";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <title>FamilyPlate — Meal planning for real families</title>
     <meta
       name="description"

@@ -58,6 +58,11 @@ export function PlannerActions({ planId, weekStart }: { planId: string; weekStar
       <Button variant="outline" onClick={publishToCalendar} disabled={syncing}>
         {syncing ? "Publishing..." : "Publish to calendar"}
       </Button>
+      <Button variant="outline" asChild>
+        <a href={`/api/meal-plans/${planId}/export`} download>
+          Export .ics
+        </a>
+      </Button>
     </div>
   );
 }

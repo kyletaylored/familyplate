@@ -7,11 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 
-export function ImagePicker({ recipeId }: { recipeId: string }) {
+export function ImagePicker({ recipeId, recipeName }: { recipeId: string; recipeName: string }) {
   const router = useRouter();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  // Defaults to the recipe's own name — the most likely useful search term —
+  // but stays editable since not every stock photo search benefits from the
+  // exact recipe title (e.g. a very specific or branded name).
+  const [query, setQuery] = useState(recipeName);
   const [results, setResults] = useState<PexelsPhoto[]>([]);
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);

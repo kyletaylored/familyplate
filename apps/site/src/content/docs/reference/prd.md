@@ -1085,6 +1085,14 @@ export async function requireAuth(
 | POST   | `/api/settings/pexels-key`                        | JWT  | `PexelsKeyRequestSchema`                                                                      | `{ valid: boolean }`                                         |
 | DELETE | `/api/settings/pexels-key`                        | JWT  | —                                                                                             | `{}`                                                         |
 | GET    | `/api/images/search`                              | JWT  | query: query (required)                                                                       | `PexelsPhotoSchema[]`                                        |
+| GET    | `/api/users`                                      | Admin | —                                                                                             | `User[]` (each with a linked `familyMember` or `null`)       |
+| POST   | `/api/users`                                      | Admin | `CreateUserSchema` (`{ name, username, password, role, email?, familyMemberId? }`)             | `User`                                                        |
+| PATCH  | `/api/users/:id`                                  | Admin | `AdminUpdateUserSchema` (`{ name?, email?, role?, password? }`)                                | `User`                                                        |
+| DELETE | `/api/users/:id`                                  | Admin | —                                                                                             | `{}` (409 if this is the last remaining admin)                |
+| POST   | `/api/settings/factory-reset`                     | Admin | `{ mode: 'data-only' \| 'full', confirm: 'RESET' }`                                            | `{ mode }`                                                    |
+| GET    | `/api/settings/google-oauth`                      | Admin | —                                                                                             | `{ source: 'database' \| 'env' \| 'none' }`                    |
+| POST   | `/api/settings/google-oauth`                      | Admin | `{ clientId, clientSecret }`                                                                   | `{ source: 'database' }`                                      |
+| DELETE | `/api/settings/google-oauth`                      | Admin | —                                                                                             | `{ source: 'env' \| 'none' }` (reverts to `.env`)              |
 
 ## 4.3 `GET /api/meal-plans?week_start=` behavior
 
@@ -1465,6 +1473,85 @@ Uploads reuse the recipe-image pattern (`lib/images/uploads.ts`, generalized to 
 publicly (no auth) from `GET /api/uploads/avatars/:filename`, same reasoning as recipe photos —
 not sensitive data, and native `<Image>`/`<Avatar>` components can't attach an auth header to a
 plain image request.
+
+## 5.11 RBAC (`lib/auth/rbac.ts`)
+
+Three roles — `admin` > `family_manager` > `household_member` (rank order) — stored in the
+pre-existing `users.role` column (previously unenforced free text). `hasRole(user, minimum)` and
+`requireRole(authResult, minimum)` are called immediately after `requireAuth()` in any route that
+needs more than "is this a valid login": `/api/settings/*`, `/api/users/*`, and the factory-reset
+route are admin-only; create/edit/delete on recipes, family members, catalog items, autofill, and
+calendar sync require `family_manager`; everything else (viewing, rating, day-to-day meal-plan
+entries, kids-picks, profile self-edit) stays open to any authenticated user, unchanged from before
+RBAC existed. `SettingsPage` and the new `UsersPage` also redirect non-admins server-side — a UX
+nicety, since the API-level check is what actually enforces it. An unrecognized/legacy role value
+is treated as the lowest tier rather than throwing, so no existing install needed a data migration —
+every pre-RBAC `users` row already had `role = 'admin'`, which outranks everything.
+
+**A pre-existing FK-drift bug surfaced during this work**: `family_members.user_id`,
+`recipes.created_by_member_id`, and `meal_ratings.rated_by_member_id` were added via `ALTER TABLE
+ADD COLUMN` in an early migration, which cannot attach an `ON DELETE` action in SQLite — they
+silently became `NO ACTION` even though `schema.ts` always declared `onDelete: "set null"`. Deleting
+a user or family member that had any of these dependents used to throw a raw `SqliteError: FOREIGN
+KEY constraint failed`. Fixed by nulling the dependent columns explicitly in the `DELETE
+/api/users/:id` and `DELETE /api/family-members/:id` handlers before the delete, rather than
+relying on a DB-level action that was never actually in effect — cheaper and safer than a
+SQLite table-rebuild migration (SQLite can't `ALTER` an existing FK's action in place).
+
+## 5.12 User management (`/api/users`, `(app)/users/`)
+
+Admin-only CRUD for logins, layered on top of the pre-existing `users`/`family_members.userId`
+relationship — no new tables. `POST /api/users` either links an existing loginless family member
+(`familyMemberId` in the body) or creates a new roster entry alongside the new login. A guard
+(`countOtherAdmins`) blocks demoting or deleting the last remaining admin, so a household can't lock
+itself out. The Family page gained a matching "give this member a login" action for the common case
+of promoting an existing kid/family member to a real account, rather than only being creatable from
+the Users page.
+
+## 5.13 Factory reset (`lib/db/factory-reset.ts`)
+
+Two modes, both admin-only via `POST /api/settings/factory-reset` and gated by a typed `"RESET"`
+confirmation string (a UI safety net, not the security boundary — the admin role check is):
+`data-only` wipes recipes, meal plans, family members, and their uploaded images, then re-runs the
+existing `backfillAdminFamilyMembers()` so the admin's own roster entry comes back — logins and
+settings (API keys, integrations) are untouched. `full` does everything `data-only` does, plus wipes
+every login and setting and re-seeds `DEFAULT_SETTINGS` — genuinely back to a first-boot install,
+next page load lands on `/setup`. Both delete tables in explicit dependency order (children before
+parents) rather than relying on cascades, for the same FK-drift reason as §5.11 — several relevant
+foreign keys are `NO ACTION` in practice, and `meal_plan_entries.recipe_id` is `NO ACTION` by
+original design too, so recipes can't be deleted before the plan entries referencing them.
+
+## 5.14 Configurable integrations (Google OAuth override, OTel status, Datadog RUM)
+
+**Google OAuth** (`lib/auth/google-oauth-settings.ts`): `getGoogleOAuthCredentials()` checks an
+encrypted DB override (same `encryptSecret`/`decryptSecret` pattern as the Gemini/Pexels keys) before
+falling back to `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` from `.env`. This required refactoring
+`lib/auth/next-auth.ts`'s `authOptions` from a module-level constant (read once, at import time) into
+`getAuthOptions()`, built fresh on every request, and the `/api/google-auth/[...nextauth]` catch-all
+route to construct `NextAuth(await getAuthOptions())` per-request instead of once at module load —
+otherwise a DB-set credential could never take effect without a full process restart. Set/cleared via
+`POST`/`DELETE /api/settings/google-oauth`, surfaced in Settings as "Integrations," which also shows
+whether the active source is `.env` or the database.
+
+**OpenTelemetry status is read-only in the UI**, deliberately not DB-configurable. `startOtel()` in
+`instrumentation.ts` runs once at process boot, before any other module (including the DB client) is
+imported, specifically so OTel's auto-instrumentation can patch `better-sqlite3`/`http` etc. before
+the app's own code requires them (Node's module cache means whichever code path requires a module
+*first* determines whether that module ends up instrumented, for every later import of it too).
+Reading a DB setting before `startOtel()` runs would require importing the DB client first,
+defeating that ordering guarantee for the rest of the app's lifetime. The Settings UI therefore just
+displays the current `OTEL_ENABLED`/`OTEL_EXPORTER_OTLP_ENDPOINT` env state and explains that
+changing it requires editing `.env` and restarting the container — no half-working live toggle.
+
+**Datadog RUM** (`components/rum-init.tsx`, `@datadog/browser-rum`) has no such constraint — it's a
+client-side `useEffect` calling `datadogRum.init(...)`, not a process-wide instrumentation hook, so
+it's fully DB-configurable and takes effect on the next page load with no restart. Config
+(`rum_enabled`, `rum_application_id`, `rum_client_token`, `rum_site`) is stored as plain (not
+encrypted) settings via the existing generic `PATCH /api/settings` — a RUM client token is designed
+to be public, since it ships inside the browser bundle either way, so server-side encryption would
+add ceremony without adding confidentiality. The root `app/layout.tsx` fetches these settings
+server-side and renders `<RumInit>` with the resolved values as props, the same "resolve server-side,
+pass to a client component" pattern already used for `householdName` in `(app)/layout.tsx`.
 
 ---
 
@@ -2850,16 +2937,24 @@ bundled `@astrojs/sitemap` integration, which throws (`Cannot read properties of
 'reduce')`) on this project's custom non-Starlight landing page at `src/pages/index.astro`. The PRD
 never asked for a sitemap; shipping a build that crashes to get one wasn't worth it.
 
+### RBAC, user management, factory reset, and configurable integrations — added post-launch
+
+Not part of the original Part 7 phased plan; added in a later session per direct request, covered
+in §5.11–§5.14. Worth calling out here since it changed two things Part 7 assumed were fixed for the
+life of the app: `users.role` went from decorative to actually enforced, and Google OAuth
+credentials went from `.env`-only to DB-overridable. Both were backward compatible for the existing
+single-admin install with no migration needed — see §5.11 and §5.14 for why.
+
 ---
 
 ## Planned / proposed (not yet implemented)
 
-- **Chores + system-wide RBAC** — a Chorsee-style chores system (chores with a point/value,
-  per-day assignments, completion + approval workflow) plus a three-tier role model (admin / family
-  manager / household member) enforced across every existing feature, not just chores. This also
-  requires letting family members other than the single admin have their own login. Full data model,
-  API sketch, and open questions are written up as a standalone proposal, not yet built:
-  [`reference/chores-and-rbac-spec`](/reference/chores-and-rbac-spec/).
+- **Chores** — a Chorsee-style chores system (chores with a point/value, per-day assignments,
+  completion + approval workflow). The RBAC and family-login prerequisites this originally depended
+  on have since shipped (see §5.9–§5.11 below); only the chores data model/UI itself remains
+  unimplemented. Full data model, API sketch, and open questions:
+  [`reference/chores-and-rbac-spec`](/reference/chores-and-rbac-spec/) (that doc's RBAC section is
+  now historical — kept for the data-model reasoning, not as a to-do).
 
 ## Out of scope — v1
 

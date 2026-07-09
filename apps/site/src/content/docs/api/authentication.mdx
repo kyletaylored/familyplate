@@ -56,6 +56,9 @@ custom-upload value only — `null` means no custom photo, in which case the UI 
 [Gravatar](https://gravatar.com) computed from `email`, then initials. See
 `POST /api/profile/avatar` below to set it.
 
+`role` is one of `admin`, `family_manager`, or `household_member` — see
+[User management](#user-management-admin-only) below for what each can do and how to change it.
+
 ## PATCH /api/auth/me
 
 Requires a Bearer token. Updates name, email, and/or password. `newPassword` requires
@@ -86,6 +89,60 @@ The file is written to disk next to the SQLite database (same volume as recipe p
 ## DELETE /api/profile/avatar
 
 Requires a Bearer token. Clears `avatarUrl`, reverting to the Gravatar/initials fallback.
+
+## User management (admin only)
+
+Everything below requires a Bearer token belonging to an `admin`; any other role gets `FORBIDDEN`.
+
+### GET /api/users
+
+Lists every login, each with its linked `familyMember` (or `null` if the login isn't tied to a
+household roster entry, which shouldn't normally happen outside of manual DB edits).
+
+```json
+{
+  "data": [
+    {
+      "id": "string", "name": "string", "username": "string", "role": "string",
+      "email": "string | null", "avatarUrl": "string | null", "createdAt": "string",
+      "familyMember": { "id": "string", "name": "string" } | null
+    }
+  ],
+  "error": null
+}
+```
+
+### POST /api/users
+
+Creates a login. Set `familyMemberId` to attach it to an existing loginless family member (e.g.
+"give this kid a login" from the Family page); omit it to create a new roster entry alongside the
+login.
+
+```json
+// Request
+{
+  "name": "string", "username": "string", "password": "string (min 8 chars)",
+  "role": "admin" | "family_manager" | "household_member",
+  "email": "string?", "familyMemberId": "string?"
+}
+```
+
+Returns `CONFLICT` if the username is taken, or if `familyMemberId` already has a login.
+
+### PATCH /api/users/:id
+
+Admin-initiated edit — unlike `PATCH /api/auth/me`, this can set `password` directly with no
+current-password check, and can change `role`. Returns `CONFLICT` if this would demote the last
+remaining admin.
+
+```json
+// Request
+{ "name": "string?", "email": "string | null?", "role": "string?", "password": "string?" }
+```
+
+### DELETE /api/users/:id
+
+Returns `CONFLICT` if this is the last remaining admin.
 
 ## Google OAuth routes
 

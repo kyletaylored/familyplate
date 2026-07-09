@@ -17,6 +17,15 @@ Every route requires `Authorization: Bearer {accessToken}` **except** `/api/auth
 `/api/uploads/*` (publicly readable recipe photos). See [Authentication](/api/authentication/) for
 how to obtain a token.
 
+## Roles
+
+Every login has one role: `admin` (full access, including settings and user management),
+`family_manager` (can create/edit/delete recipes, family members, and catalog items, and trigger
+autofill/calendar sync), or `household_member` (everything else — viewing, rating, day-to-day
+meal-plan changes, kids-picks, profile self-edit). A request from a role below what an endpoint
+requires gets `FORBIDDEN`. See [User management](/api/authentication/#user-management-admin-only)
+to create logins and assign roles.
+
 ## Response envelope
 
 Every response — success or failure — uses the same shape:

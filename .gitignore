@@ -44,6 +44,7 @@ yarn-error.log*
 *.db-wal
 *.tsbuildinfo
 .claude/scheduled_tasks.lock
+.claude/worktrees/
 
 # Local design reference material, not part of the shipped app
 /_reference/

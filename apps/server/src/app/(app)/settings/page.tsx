@@ -4,6 +4,7 @@ import { hasRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
 import { settings as settingsTable, SETTING_KEYS } from "@/lib/db/schema";
 import { getGoogleOAuthSource } from "@/lib/auth/google-oauth-settings";
+import { isSmtpConfigured } from "@/lib/email/smtp-settings";
 import { SettingsForm } from "./settings-form";
 
 const NEVER_SEND_TO_CLIENT: string[] = [
@@ -16,6 +17,8 @@ const NEVER_SEND_TO_CLIENT: string[] = [
   SETTING_KEYS.GOOGLE_OAUTH_CLIENT_ID_IV,
   SETTING_KEYS.GOOGLE_OAUTH_CLIENT_SECRET_ENC,
   SETTING_KEYS.GOOGLE_OAUTH_CLIENT_SECRET_IV,
+  SETTING_KEYS.SMTP_PASSWORD_ENC,
+  SETTING_KEYS.SMTP_PASSWORD_IV,
 ];
 
 export default async function SettingsPage() {
@@ -40,6 +43,7 @@ export default async function SettingsPage() {
       <SettingsForm
         initial={settingsMap}
         googleOAuthSource={await getGoogleOAuthSource()}
+        smtpConfigured={await isSmtpConfigured()}
         otelStatus={{
           enabled: process.env.OTEL_ENABLED === "1",
           endpoint: process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? null,

@@ -1,9 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
-import { users } from "@/lib/db/schema";
+import { findUserByLoginIdentifier } from "@/lib/auth/user-lookup";
 import { verifyPassword } from "@/lib/auth/password";
 import {
   signAccessToken,
@@ -21,9 +19,7 @@ export async function loginAction(
   const password = String(formData.get("password") ?? "");
   const rememberMe = formData.get("rememberMe") === "1";
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.username, username),
-  });
+  const user = await findUserByLoginIdentifier(username);
   if (!user) return { error: "Wrong username or password" };
 
   const valid = await verifyPassword(password, user.passwordHash);

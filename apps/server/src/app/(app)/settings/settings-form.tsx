@@ -35,10 +35,12 @@ type GoogleOAuthSource = "database" | "env" | "none";
 export function SettingsForm({
   initial,
   googleOAuthSource,
+  smtpConfigured,
   otelStatus,
 }: {
   initial: Record<string, string>;
   googleOAuthSource: GoogleOAuthSource;
+  smtpConfigured: boolean;
   otelStatus: { enabled: boolean; endpoint: string | null };
 }) {
   const router = useRouter();
@@ -52,6 +54,15 @@ export function SettingsForm({
   const [googleClientSecret, setGoogleClientSecret] = useState("");
   const [oauthSource, setOauthSource] = useState<GoogleOAuthSource>(googleOAuthSource);
   const [savingOAuth, setSavingOAuth] = useState(false);
+  const [smtpHost, setSmtpHost] = useState("");
+  const [smtpPort, setSmtpPort] = useState("587");
+  const [smtpUser, setSmtpUser] = useState("");
+  const [smtpPassword, setSmtpPassword] = useState("");
+  const [smtpFrom, setSmtpFrom] = useState("");
+  const [smtpSecure, setSmtpSecure] = useState(false);
+  const [isSmtpConfigured, setIsSmtpConfigured] = useState(smtpConfigured);
+  const [savingSmtp, setSavingSmtp] = useState(false);
+  const [testingSmtp, setTestingSmtp] = useState(false);
   const [rumEnabled, setRumEnabled] = useState(initial.rum_enabled === "1");
   const [rumApplicationId, setRumApplicationId] = useState(initial.rum_application_id ?? "");
   const [rumClientToken, setRumClientToken] = useState(initial.rum_client_token ?? "");
@@ -145,6 +156,56 @@ export function SettingsForm({
     const json = await res.json();
     setOauthSource(json.data.source);
     toast({ title: "Reverted to .env credentials" });
+  }
+
+  async function handleSaveSmtp() {
+    const port = Number(smtpPort);
+    if (!smtpHost.trim() || !smtpUser.trim() || !smtpPassword.trim() || !smtpFrom.trim() || !port) return;
+    setSavingSmtp(true);
+    const res = await fetch("/api/settings/smtp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        host: smtpHost,
+        port,
+        user: smtpUser,
+        password: smtpPassword,
+        from: smtpFrom,
+        secure: smtpSecure,
+      }),
+    });
+    setSavingSmtp(false);
+    if (!res.ok) {
+      toast({ title: "Failed to save SMTP settings", variant: "destructive" });
+      return;
+    }
+    setSmtpPassword("");
+    setIsSmtpConfigured(true);
+    toast({ title: "SMTP settings saved" });
+  }
+
+  async function handleClearSmtp() {
+    setSavingSmtp(true);
+    const res = await fetch("/api/settings/smtp", { method: "DELETE" });
+    setSavingSmtp(false);
+    if (!res.ok) {
+      toast({ title: "Failed to clear SMTP settings", variant: "destructive" });
+      return;
+    }
+    setIsSmtpConfigured(false);
+    toast({ title: "SMTP settings cleared" });
+  }
+
+  async function handleTestSmtp() {
+    setTestingSmtp(true);
+    const res = await fetch("/api/settings/smtp/test", { method: "POST" });
+    setTestingSmtp(false);
+    const json = await res.json();
+    if (!res.ok) {
+      toast({ title: json?.error?.message ?? "Test email failed", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Test email sent — check your inbox" });
   }
 
   async function handleSaveRum() {
@@ -333,6 +394,69 @@ export function SettingsForm({
               <Button type="button" variant="outline" onClick={handleClearGoogleOAuth} disabled={savingOAuth}>
                 Revert to .env
               </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Email (SMTP)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            Used to send password-reset emails. Point this at any SMTP relay you already have —
+            Gmail, your own mail server, or a provider like Resend or SES.{" "}
+            {isSmtpConfigured ? "Currently configured." : "Not configured yet."}
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-sm">
+              Host
+              <Input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.example.com" />
+            </label>
+            <label className="block text-sm">
+              Port
+              <Input
+                type="number"
+                value={smtpPort}
+                onChange={(e) => setSmtpPort(e.target.value)}
+                placeholder="587"
+              />
+            </label>
+          </div>
+          <label className="block text-sm">
+            Username
+            <Input value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            Password
+            <Input type="password" value={smtpPassword} onChange={(e) => setSmtpPassword(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            From address
+            <Input
+              value={smtpFrom}
+              onChange={(e) => setSmtpFrom(e.target.value)}
+              placeholder="FamilyPlate <noreply@example.com>"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={smtpSecure} onChange={(e) => setSmtpSecure(e.target.checked)} />
+            Use TLS (port 465)
+          </label>
+          <div className="flex gap-2">
+            <Button type="button" onClick={handleSaveSmtp} disabled={savingSmtp}>
+              {savingSmtp ? "Saving..." : "Save"}
+            </Button>
+            {isSmtpConfigured && (
+              <>
+                <Button type="button" variant="outline" onClick={handleTestSmtp} disabled={testingSmtp}>
+                  {testingSmtp ? "Sending..." : "Send test email"}
+                </Button>
+                <Button type="button" variant="ghost" onClick={handleClearSmtp} disabled={savingSmtp}>
+                  Clear
+                </Button>
+              </>
             )}
           </div>
         </CardContent>

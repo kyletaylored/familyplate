@@ -22,6 +22,18 @@ export const refreshTokens = sqliteTable("refresh_tokens", {
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
 
+export const passwordResetTokens = sqliteTable("password_reset_tokens", {
+  // Hashed (SHA-256), unlike refresh_tokens.token — reset tokens are also
+  // emailed and sit in a mail server/inbox indefinitely, so a DB leak alone
+  // shouldn't be enough to replay a working reset link.
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: text("expires_at").notNull(), // ISO datetime, createdAt + 1 hour
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+});
+
 export const recipes = sqliteTable(
   "recipes",
   {
@@ -220,6 +232,13 @@ export const SETTING_KEYS = {
   GOOGLE_OAUTH_CLIENT_ID_IV: "google_oauth_client_id_iv",
   GOOGLE_OAUTH_CLIENT_SECRET_ENC: "google_oauth_client_secret_encrypted",
   GOOGLE_OAUTH_CLIENT_SECRET_IV: "google_oauth_client_secret_iv",
+  SMTP_HOST: "smtp_host",
+  SMTP_PORT: "smtp_port",
+  SMTP_USER: "smtp_user",
+  SMTP_FROM: "smtp_from",
+  SMTP_SECURE: "smtp_secure",
+  SMTP_PASSWORD_ENC: "smtp_password_encrypted",
+  SMTP_PASSWORD_IV: "smtp_password_iv",
   RUM_ENABLED: "rum_enabled",
   RUM_APPLICATION_ID: "rum_application_id",
   RUM_CLIENT_TOKEN: "rum_client_token",

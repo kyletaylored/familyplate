@@ -10,6 +10,13 @@ export const AuthTokensSchema = z.object({
   accessToken: z.string(),
   refreshToken: z.string(),
 });
+export const ForgotPasswordRequestSchema = z.object({
+  identifier: z.string().min(1), // username or email
+});
+export const ResetPasswordRequestSchema = z.object({
+  token: z.string().min(1),
+  newPassword: z.string().min(8),
+});
 export const UserSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -269,6 +276,14 @@ export const GeminiKeyRequestSchema = z.object({
 });
 export const PexelsKeyRequestSchema = z.object({
   apiKey: z.string().min(1),
+});
+export const SmtpSettingsRequestSchema = z.object({
+  host: z.string().min(1),
+  port: z.number().int().min(1).max(65535),
+  user: z.string().min(1),
+  password: z.string().min(1),
+  from: z.string().min(1),
+  secure: z.boolean(),
 });
 
 // Recipe images

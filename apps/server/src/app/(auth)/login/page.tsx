@@ -8,7 +8,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 export default async function LoginPage(
   props: {
-    searchParams: Promise<{ error?: string }>;
+    searchParams: Promise<{ error?: string; reset?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -23,6 +23,12 @@ export default async function LoginPage(
         <h1 className="mb-6 flex items-center gap-2 text-2xl font-semibold">
           <span aria-hidden>🌿</span> Sign in to FamilyPlate
         </h1>
+
+        {searchParams.reset === "1" && (
+          <p className="mb-4 rounded-md bg-primary/10 p-3 text-sm text-primary">
+            Password reset — sign in with your new password.
+          </p>
+        )}
 
         <LoginForm initialError={initialError} />
 

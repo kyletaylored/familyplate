@@ -1,8 +1,6 @@
 import { type NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
 import { LoginRequestSchema } from "@familyplate/shared";
-import { db } from "@/lib/db/client";
-import { users } from "@/lib/db/schema";
+import { findUserByLoginIdentifier } from "@/lib/auth/user-lookup";
 import { verifyPassword } from "@/lib/auth/password";
 import {
   signAccessToken,
@@ -21,9 +19,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { username, password } = parsed.data;
-  const user = await db.query.users.findFirst({
-    where: eq(users.username, username),
-  });
+  const user = await findUserByLoginIdentifier(username);
   if (!user) {
     return err(ErrorCodes.UNAUTHORIZED, "Invalid username or password", 401);
   }

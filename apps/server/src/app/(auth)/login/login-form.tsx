@@ -38,7 +38,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       )}
 
       <label className="mb-4 block text-sm font-medium">
-        Username
+        Username or email
         <input
           className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
           value={username}
@@ -46,7 +46,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
           autoComplete="username"
         />
       </label>
-      <label className="mb-6 block text-sm font-medium">
+      <label className="mb-2 block text-sm font-medium">
         Password
         <input
           type="password"
@@ -56,6 +56,9 @@ export function LoginForm({ initialError }: { initialError?: string }) {
           autoComplete="current-password"
         />
       </label>
+      <a href="/forgot-password" className="mb-4 inline-block text-xs text-muted-foreground hover:text-foreground">
+        Forgot password?
+      </a>
       <label className="mb-6 flex items-center gap-2 text-sm">
         <input
           type="checkbox"

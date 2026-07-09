@@ -25,6 +25,7 @@ import { Integrations } from './globals/Integrations'
 import { shoppingListEndpoint } from './endpoints/shoppingList'
 import { factoryResetEndpoint } from './endpoints/factoryReset'
 import { testEmailEndpoint } from './endpoints/testEmail'
+import { mobileLoginEndpoint } from './endpoints/mobileLogin'
 import { authConfig } from './auth.config'
 
 const filename = fileURLToPath(import.meta.url)
@@ -118,7 +119,7 @@ export default buildConfig({
     KidsPicks,
   ],
   globals: [HouseholdSettings, Integrations],
-  endpoints: [shoppingListEndpoint, factoryResetEndpoint, testEmailEndpoint],
+  endpoints: [shoppingListEndpoint, factoryResetEndpoint, testEmailEndpoint, mobileLoginEndpoint],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

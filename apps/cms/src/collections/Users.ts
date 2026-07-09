@@ -2,13 +2,21 @@ import type { CollectionConfig } from 'payload'
 import bcrypt from 'bcryptjs'
 import { ROLES } from '@familyplate/shared'
 import { requireRole } from '../access/roles'
+import { mobileAuthStrategy } from '../access/mobileAuthStrategy'
 
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
     useAsTitle: 'email',
   },
-  auth: true,
+  // payload-authjs's plugin (see payload.config.ts) reads this `auth` object
+  // if it's already one (rather than the boolean `true` shorthand) and
+  // merges its own Auth.js strategy into `strategies` alongside whatever's
+  // here — this is what lets the web (Auth.js session) and mobile (JWT
+  // Bearer) login paths coexist without one disabling the other.
+  auth: {
+    strategies: [mobileAuthStrategy],
+  },
   access: {
     read: ({ req }) => Boolean(req.user),
     create: requireRole('admin'),

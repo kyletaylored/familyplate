@@ -2,13 +2,37 @@
 
 ## What this project is
 
-Self-hosted family meal planning platform. Monorepo with four apps:
+Self-hosted family meal planning platform — increasingly, think of it as a **family-focused CMS**:
+the durable value is the household's structured, relational data (who's in the family, what they
+can/can't eat, who created what, who's assigned to what, who's allowed to do what), and every
+feature (meal planning today; chores, budgeting, etc. tomorrow) is a view/workflow layered on top of
+that shared data model. Monorepo with four apps:
 
 - `apps/server` — Next.js 16 (React 19), SQLite/Drizzle, shadcn/ui, Tailwind 4, REST API
 - `apps/mobile` — Expo SDK 51 React Native, NativeWind v4, React 18 — intentionally NOT on the
   server's React 19, connects to server API
 - `apps/site` — Astro 7 + Starlight, marketing landing page + docs
 - `packages/shared` — Zod schemas, TypeScript types, constants (used by server + mobile)
+
+## Data architecture is a first-class design concern
+
+Before implementing a new feature, work out its data model and relationships explicitly — don't
+let schema design fall out of the UI as an afterthought:
+
+- Identify what's genuinely first-class (gets its own table/id, gets referenced by other things)
+  versus what's just an attribute of something else.
+- Decide attribution up front: does this belong to a `user` (login/auth identity) or a
+  `family_member` (household-roster identity)? See the `users` vs `family_members` note below —
+  almost everything should attribute to `family_members.id`, not `users.id`.
+- Trace cascade/deletion behavior for every new foreign key (`onDelete: "cascade" | "set null"`) and
+  actually verify it, not just declare it in `schema.ts` — this codebase has been bitten once by a
+  column added via `ALTER TABLE` silently losing its `ON DELETE` action (a SQLite limitation); when
+  in doubt, test the delete path against a disposable row before considering a feature done.
+- Prefer extending/relating existing tables over introducing a parallel concept that duplicates one
+  that already exists (e.g. don't invent a second "who did this" field when `family_members.id`
+  attribution already exists).
+- If a new feature's data model doesn't fit cleanly into the existing relational shape, that's a
+  signal to pause and redesign, not to bolt on a workaround.
 
 ## Non-negotiable rules
 

@@ -128,6 +128,41 @@ Calendar linking; see [Profile & Sign-in](/features/profile-and-login/).
 Clears the database override, reverting to `.env` (or to unconfigured, if no env vars are set
 either).
 
+## GET /api/settings/smtp
+
+Returns whether SMTP is currently configured (never returns the stored credentials).
+
+```json
+{ "data": { "configured": true }, "error": null }
+```
+
+## POST /api/settings/smtp
+
+Stores SMTP credentials, encrypted at rest — used to send password-reset emails (see
+[Authentication](/api/authentication/#post-apiauthforgot-password)). Point this at any SMTP relay
+you already have; no bundled mail server.
+
+```json
+// Request
+{ "host": "string", "port": 587, "user": "string", "password": "string", "from": "string", "secure": false }
+
+// Response
+{ "data": { "configured": true }, "error": null }
+```
+
+## DELETE /api/settings/smtp
+
+Clears the stored SMTP credentials.
+
+## POST /api/settings/smtp/test
+
+Sends a test email to the signed-in admin's own address (requires that admin to have an email set).
+Returns a `VALIDATION_ERROR` with the underlying connection/auth failure message if it fails.
+
+```json
+{ "data": { "sent": true }, "error": null }
+```
+
 ## POST /api/settings/factory-reset
 
 Wipes app data. Requires the literal string `"RESET"` in `confirm` as a lightweight safety net

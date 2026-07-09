@@ -7,7 +7,7 @@ FamilyPlate uses short-lived JWT access tokens paired with longer-lived refresh 
 
 ## POST /api/auth/login
 
-No auth required.
+No auth required. `username` accepts either the account's username or its email address.
 
 ```json
 // Request
@@ -16,6 +16,37 @@ No auth required.
 // Response
 { "data": { "accessToken": "string", "refreshToken": "string" }, "error": null }
 ```
+
+## POST /api/auth/forgot-password
+
+No auth required. **Always returns `200 {}`**, whether or not `identifier` (username or email)
+matches an account, whether or not that account has an email on file, and whether or not SMTP is
+configured — this endpoint never reveals account existence. If everything lines up, a password
+reset email is sent (see [Settings — Email (SMTP)](/api/settings/#email-smtp)).
+
+```json
+// Request
+{ "identifier": "string" }
+
+// Response
+{ "data": {}, "error": null }
+```
+
+## POST /api/auth/reset-password
+
+No auth required — the token itself is the credential. Consumes a single-use, 1-hour-expiry reset
+token (emailed by the endpoint above), sets a new password, and invalidates every existing session
+for that user (all `refresh_tokens` rows are deleted, not just the password changed).
+
+```json
+// Request
+{ "token": "string", "newPassword": "string (min 8 chars)" }
+
+// Response
+{ "data": {}, "error": null }
+```
+
+Returns `UNAUTHORIZED` if the token is invalid, already used, or expired.
 
 ## POST /api/auth/refresh
 

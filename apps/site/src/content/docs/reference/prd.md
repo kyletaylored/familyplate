@@ -1037,8 +1037,10 @@ export async function requireAuth(
 | Method | Path                                              | Auth | Body schema                                                                                   | Success response                                             |
 | ------ | ------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | GET    | `/api/health`                                     | None | —                                                                                             | `{ status:'ok', version: string }`                           |
-| POST   | `/api/auth/login`                                 | None | `LoginRequestSchema`                                                                          | `AuthTokensSchema`                                           |
+| POST   | `/api/auth/login`                                 | None | `LoginRequestSchema` (`username` accepts either username or email)                            | `AuthTokensSchema`                                           |
 | POST   | `/api/auth/refresh`                               | None | `{ refreshToken: string }`                                                                    | `AuthTokensSchema`                                           |
+| POST   | `/api/auth/forgot-password`                       | None | `ForgotPasswordRequestSchema` (`{ identifier }`)                                              | `{}` (always, regardless of match)                            |
+| POST   | `/api/auth/reset-password`                        | None | `ResetPasswordRequestSchema` (`{ token, newPassword }`)                                       | `{}`                                                          |
 | POST   | `/api/auth/logout`                                | None | `{ refreshToken: string }`                                                                    | `{}`                                                         |
 | GET    | `/api/auth/me`                                    | JWT  | —                                                                                             | `UserSchema`                                                 |
 | PATCH  | `/api/auth/me`                                    | JWT  | `UpdateProfileSchema`                                                                         | `UserSchema`                                                 |
@@ -1093,6 +1095,10 @@ export async function requireAuth(
 | GET    | `/api/settings/google-oauth`                      | Admin | —                                                                                             | `{ source: 'database' \| 'env' \| 'none' }`                    |
 | POST   | `/api/settings/google-oauth`                      | Admin | `{ clientId, clientSecret }`                                                                   | `{ source: 'database' }`                                      |
 | DELETE | `/api/settings/google-oauth`                      | Admin | —                                                                                             | `{ source: 'env' \| 'none' }` (reverts to `.env`)              |
+| GET    | `/api/settings/smtp`                              | Admin | —                                                                                             | `{ configured: boolean }`                                    |
+| POST   | `/api/settings/smtp`                              | Admin | `SmtpSettingsRequestSchema` (`{ host, port, user, password, from, secure }`)                   | `{ configured: true }`                                       |
+| DELETE | `/api/settings/smtp`                              | Admin | —                                                                                             | `{ configured: false }`                                      |
+| POST   | `/api/settings/smtp/test`                         | Admin | —                                                                                             | `{ sent: true }` (emails the signed-in admin's own address)   |
 
 ## 4.3 `GET /api/meal-plans?week_start=` behavior
 
@@ -1552,6 +1558,45 @@ to be public, since it ships inside the browser bundle either way, so server-sid
 add ceremony without adding confidentiality. The root `app/layout.tsx` fetches these settings
 server-side and renders `<RumInit>` with the resolved values as props, the same "resolve server-side,
 pass to a client component" pattern already used for `householdName` in `(app)/layout.tsx`.
+
+## 5.15 Login by username or email, and self-service password reset
+
+`lib/auth/user-lookup.ts`'s `findUserByLoginIdentifier()` matches either `users.username` or
+`users.email` (`or(eq(...), eq(...))`) and is the single lookup both the web login server action and
+the mobile `POST /api/auth/login` route call — previously each queried `username` independently,
+which would have let the two drift.
+
+**Password reset is entirely new** — no forgot-password flow existed before this. Modeled on
+`refresh_tokens` but with one deliberate deviation: the new `password_reset_tokens` table stores a
+SHA-256 **hash** of the token, not the token itself (`lib/auth/password-reset.ts`). Refresh tokens
+only ever live in an httpOnly cookie and a DB row; reset tokens are also emailed and sit in a mail
+server/inbox indefinitely, so a DB leak alone shouldn't be enough to replay a working reset link.
+Tokens expire after 1 hour and are deleted on first use (single-use, no separate "used" flag needed).
+
+`POST /api/auth/forgot-password` **always returns `200 {}`**, regardless of whether the identifier
+matched an account, whether that account has an email on file, or whether SMTP is even configured —
+verified during this session by comparing the response for a real vs. a nonexistent identifier
+byte-for-byte identical. `POST /api/auth/reset-password` consumes the token, rehashes the password,
+and deletes every one of that user's `refresh_tokens` rows — a password reset invalidates every
+existing session, not just the password itself.
+
+**SMTP is admin-configurable, not bundled.** Following the same "bring your own credentials" pattern
+as the Gemini/Pexels/Google-OAuth settings (`lib/email/smtp-settings.ts`, encrypted password at rest),
+an admin points FamilyPlate at whatever mail relay they already have — no bundled mail server
+container. `lib/email/mailer.ts` wraps `nodemailer` (pinned to `^7` to satisfy `next-auth`'s optional
+peer-dependency range, even though this app doesn't use next-auth's own `EmailProvider`). A "Send test
+email" button (`POST /api/settings/smtp/test`) sends to the signed-in admin's own address as an
+immediate configuration-works/doesn't-work signal, same spirit as `validateGeminiKey`.
+
+Verified end-to-end this session against a throwaway local Mailpit SMTP catcher (Docker, removed
+after testing): configured SMTP → sent + received a real test email → requested a real reset →
+extracted the token from the actual email body → reset the password → confirmed the old password
+stopped working, the new one worked, the token couldn't be reused, and the old session's refresh
+token was gone (only the post-reset login's token remained in `refresh_tokens`).
+
+Known gap, intentionally out of scope for this pass: no rate-limiting on `/api/auth/forgot-password`
+— this app has no rate-limiting infrastructure anywhere yet, and adding a cross-cutting concern for
+one endpoint was judged a bigger change than the feature warranted.
 
 ---
 

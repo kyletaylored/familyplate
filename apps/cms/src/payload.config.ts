@@ -6,9 +6,11 @@ import { fileURLToPath } from 'url'
 import { CloudflareContext } from '@opennextjs/cloudflare'
 import type { GetPlatformProxyOptions } from 'wrangler'
 import type { Plugin } from 'payload'
+import { authjsPlugin } from 'payload-authjs'
 
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { authConfig } from './auth.config'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -94,7 +96,16 @@ export default buildConfig({
   },
   db,
   logger,
-  plugins,
+  plugins: [
+    ...plugins,
+    authjsPlugin({
+      authjsConfig: authConfig,
+      // Payload's own local-strategy login stays off — NextAuth (via this
+      // plugin) is the only way in, matching the "no homegrown session
+      // system" goal of this rewrite.
+      enableLocalStrategy: false,
+    }),
+  ],
 })
 
 // Adapted from https://github.com/opennextjs/opennextjs-cloudflare/blob/d00b3a13e42e65aad76fba41774815726422cc39/packages/cloudflare/src/api/cloudflare-context.ts#L328C36-L328C46

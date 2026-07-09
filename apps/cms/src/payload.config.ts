@@ -1,0 +1,109 @@
+import fs from 'fs'
+import path from 'path'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { buildConfig } from 'payload'
+import { fileURLToPath } from 'url'
+import { CloudflareContext } from '@opennextjs/cloudflare'
+import type { GetPlatformProxyOptions } from 'wrangler'
+import type { Plugin } from 'payload'
+
+import { Users } from './collections/Users'
+import { Media } from './collections/Media'
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
+const realpath = (value: string) => (fs.existsSync(value) ? fs.realpathSync(value) : undefined)
+
+const isCLI = process.argv.some((value) => realpath(value)?.endsWith(path.join('payload', 'bin.js')))
+const isProduction = process.env.NODE_ENV === 'production'
+
+// Self-hosted Docker (regular SQLite file, local-disk uploads) is the
+// primary, fully-tested deployment target — see
+// apps/site/src/content/docs/reference/cms-framework-evaluation.md. Cloudflare
+// (D1 + R2) is opt-in via PAYLOAD_DEPLOYMENT_TARGET, not the default, since it
+// needs a different adapter with a known upstream delete-operation bug in
+// production Workers.
+const isCloudflare = process.env.PAYLOAD_DEPLOYMENT_TARGET === 'cloudflare'
+
+const createLog =
+  (level: string, fn: typeof console.log) => (objOrMsg: object | string, msg?: string) => {
+    if (typeof objOrMsg === 'string') {
+      fn(JSON.stringify({ level, msg: objOrMsg }))
+    } else {
+      fn(JSON.stringify({ level, ...objOrMsg, msg: msg ?? (objOrMsg as { msg?: string }).msg }))
+    }
+  }
+
+const cloudflareLogger = {
+  level: process.env.PAYLOAD_LOG_LEVEL || 'info',
+  trace: createLog('trace', console.debug),
+  debug: createLog('debug', console.debug),
+  info: createLog('info', console.log),
+  warn: createLog('warn', console.warn),
+  error: createLog('error', console.error),
+  fatal: createLog('fatal', console.error),
+  silent: () => {},
+} as any // Use PayloadLogger type when it's exported
+
+async function buildDbAndPlugins() {
+  if (isCloudflare) {
+    const { sqliteD1Adapter } = await import('@payloadcms/db-d1-sqlite')
+    const { r2Storage } = await import('@payloadcms/storage-r2')
+    const { getCloudflareContext } = await import('@opennextjs/cloudflare')
+
+    const cloudflare =
+      isCLI || !isProduction
+        ? await getCloudflareContextFromWrangler()
+        : await getCloudflareContext({ async: true })
+
+    return {
+      db: sqliteD1Adapter({ binding: cloudflare.env.D1 }),
+      plugins: [r2Storage({ bucket: cloudflare.env.R2, collections: { media: true } })] as Plugin[],
+      logger: (isProduction ? cloudflareLogger : undefined) as any,
+    }
+  }
+
+  const { sqliteAdapter } = await import('@payloadcms/db-sqlite')
+  const databasePath = process.env.DATABASE_PATH ?? './data/cms.db'
+  fs.mkdirSync(path.dirname(databasePath), { recursive: true })
+
+  return {
+    // No storage plugin — Payload's default local-disk upload handling
+    // already matches this project's existing "write next to the SQLite
+    // file" convention (see the current apps/server's lib/images/uploads.ts).
+    db: sqliteAdapter({ client: { url: `file:${path.resolve(databasePath)}` } }),
+    plugins: [] as Plugin[],
+    logger: undefined as any,
+  }
+}
+
+const { db, plugins, logger } = await buildDbAndPlugins()
+
+export default buildConfig({
+  admin: {
+    user: Users.slug,
+    importMap: {
+      baseDir: path.resolve(dirname),
+    },
+  },
+  collections: [Users, Media],
+  editor: lexicalEditor(),
+  secret: process.env.PAYLOAD_SECRET || '',
+  typescript: {
+    outputFile: path.resolve(dirname, 'payload-types.ts'),
+  },
+  db,
+  logger,
+  plugins,
+})
+
+// Adapted from https://github.com/opennextjs/opennextjs-cloudflare/blob/d00b3a13e42e65aad76fba41774815726422cc39/packages/cloudflare/src/api/cloudflare-context.ts#L328C36-L328C46
+function getCloudflareContextFromWrangler(): Promise<CloudflareContext> {
+  return import(/* webpackIgnore: true */ `${'__wrangler'.replaceAll('_', '')}`).then(
+    ({ getPlatformProxy }) =>
+      getPlatformProxy({
+        environment: process.env.CLOUDFLARE_ENV,
+        remoteBindings: isProduction,
+      } satisfies GetPlatformProxyOptions),
+  )
+}

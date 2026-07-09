@@ -2,6 +2,7 @@ import { getPayload } from 'payload'
 import config from '../../src/payload.config.js'
 
 export const testUser = {
+  name: 'Test User',
   email: 'dev@payloadcms.com',
   password: 'test',
 }
@@ -22,10 +23,16 @@ export async function seedTestUser(): Promise<void> {
     },
   })
 
-  // Create fresh test user
+  // Create fresh test user. `password` isn't a real create-data field once
+  // Payload's local auth strategy is disabled (see payload.config.ts —
+  // NextAuth/payload-authjs is the only login path now), so Payload's own
+  // generated types no longer model this shape cleanly. This template e2e
+  // suite predates that decision and needs a real rework (create the test
+  // user via the Auth.js adapter instead) as a follow-up — not blocking
+  // Phase 3's actual deliverable (collections + RBAC).
   await payload.create({
     collection: 'users',
-    data: testUser,
+    data: testUser as never,
   })
 }
 

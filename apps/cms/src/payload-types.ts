@@ -69,6 +69,11 @@ export interface Config {
   collections: {
     users: User;
     media: Media;
+    'family-members': FamilyMember;
+    recipes: Recipe;
+    'recipe-components': RecipeComponent;
+    ingredients: Ingredient;
+    'ingredient-catalog': IngredientCatalog;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -78,6 +83,11 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    'family-members': FamilyMembersSelect<false> | FamilyMembersSelect<true>;
+    recipes: RecipesSelect<false> | RecipesSelect<true>;
+    'recipe-components': RecipeComponentsSelect<false> | RecipeComponentsSelect<true>;
+    ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
+    'ingredient-catalog': IngredientCatalogSelect<false> | IngredientCatalogSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -125,8 +135,9 @@ export interface User {
   id: string;
   email: string;
   emailVerified?: string | null;
-  name?: string | null;
+  name: string;
   image?: string | null;
+  role: 'admin' | 'family_manager' | 'household_member';
   accounts?:
     | {
         provider: string;
@@ -155,6 +166,118 @@ export interface Media {
   filesize?: number | null;
   width?: number | null;
   height?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "family-members".
+ */
+export interface FamilyMember {
+  id: number;
+  name: string;
+  isKid?: boolean | null;
+  avatarColor?: string | null;
+  icon?: string | null;
+  user?: (string | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recipes".
+ */
+export interface Recipe {
+  id: number;
+  name: string;
+  description?: string | null;
+  /**
+   * Markdown — numbered/bulleted lines are parsed into structured steps for display and JSON-LD.
+   */
+  instructions?: string | null;
+  servings?: number | null;
+  prepMinutes?: number | null;
+  cookMinutes?: number | null;
+  complexity?: number | null;
+  kidFriendly?: boolean | null;
+  cuisine?:
+    | (
+        | 'american'
+        | 'chinese'
+        | 'japanese'
+        | 'korean'
+        | 'thai'
+        | 'indian'
+        | 'mexican'
+        | 'italian'
+        | 'mediterranean'
+        | 'french'
+        | 'greek'
+        | 'middle-eastern'
+        | 'latin-american'
+        | 'bbq'
+        | 'asian'
+        | 'other'
+      )
+    | null;
+  foodGroups?: ('protein' | 'vegetable' | 'grain' | 'dairy' | 'fruit' | 'fat')[] | null;
+  tags?: string[] | null;
+  source?: ('user' | 'ai') | null;
+  imageUrl?: string | null;
+  /**
+   * Null for AI-generated recipes with no human author.
+   */
+  createdByMember?: (number | null) | FamilyMember;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recipe-components".
+ */
+export interface RecipeComponent {
+  id: number;
+  recipe: number | Recipe;
+  role: 'protein-main' | 'grain-base' | 'vegetable' | 'sauce-glaze' | 'topping' | 'side' | 'other';
+  /**
+   * e.g. "Honey garlic glaze"
+   */
+  label: string;
+  swappable?: boolean | null;
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredients".
+ */
+export interface Ingredient {
+  id: number;
+  recipe: number | Recipe;
+  catalogItem: number | IngredientCatalog;
+  component?: (number | null) | RecipeComponent;
+  /**
+   * e.g. "2 cups"
+   */
+  quantity?: string | null;
+  optional?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredient-catalog".
+ */
+export interface IngredientCatalog {
+  id: number;
+  name: string;
+  /**
+   * Lowercase, trimmed — used for de-duplication lookups.
+   */
+  nameNormalized: string;
+  category: 'staple' | 'spice' | 'pantry' | 'fresh' | 'protein' | 'grain' | 'dairy' | 'other';
+  isBuiltin?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -187,6 +310,26 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'family-members';
+        value: number | FamilyMember;
+      } | null)
+    | ({
+        relationTo: 'recipes';
+        value: number | Recipe;
+      } | null)
+    | ({
+        relationTo: 'recipe-components';
+        value: number | RecipeComponent;
+      } | null)
+    | ({
+        relationTo: 'ingredients';
+        value: number | Ingredient;
+      } | null)
+    | ({
+        relationTo: 'ingredient-catalog';
+        value: number | IngredientCatalog;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -240,6 +383,7 @@ export interface UsersSelect<T extends boolean = true> {
   emailVerified?: T;
   name?: T;
   image?: T;
+  role?: T;
   accounts?:
     | T
     | {
@@ -266,6 +410,79 @@ export interface MediaSelect<T extends boolean = true> {
   filesize?: T;
   width?: T;
   height?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "family-members_select".
+ */
+export interface FamilyMembersSelect<T extends boolean = true> {
+  name?: T;
+  isKid?: T;
+  avatarColor?: T;
+  icon?: T;
+  user?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recipes_select".
+ */
+export interface RecipesSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  instructions?: T;
+  servings?: T;
+  prepMinutes?: T;
+  cookMinutes?: T;
+  complexity?: T;
+  kidFriendly?: T;
+  cuisine?: T;
+  foodGroups?: T;
+  tags?: T;
+  source?: T;
+  imageUrl?: T;
+  createdByMember?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recipe-components_select".
+ */
+export interface RecipeComponentsSelect<T extends boolean = true> {
+  recipe?: T;
+  role?: T;
+  label?: T;
+  swappable?: T;
+  sortOrder?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredients_select".
+ */
+export interface IngredientsSelect<T extends boolean = true> {
+  recipe?: T;
+  catalogItem?: T;
+  component?: T;
+  quantity?: T;
+  optional?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ingredient-catalog_select".
+ */
+export interface IngredientCatalogSelect<T extends boolean = true> {
+  name?: T;
+  nameNormalized?: T;
+  category?: T;
+  isBuiltin?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

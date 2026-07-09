@@ -10,6 +10,11 @@ import { authjsPlugin } from 'payload-authjs'
 
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { FamilyMembers } from './collections/FamilyMembers'
+import { Recipes } from './collections/Recipes'
+import { RecipeComponents } from './collections/RecipeComponents'
+import { Ingredients } from './collections/Ingredients'
+import { IngredientCatalog } from './collections/IngredientCatalog'
 import { authConfig } from './auth.config'
 
 const filename = fileURLToPath(import.meta.url)
@@ -88,7 +93,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media],
+  collections: [Users, Media, FamilyMembers, Recipes, RecipeComponents, Ingredients, IngredientCatalog],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

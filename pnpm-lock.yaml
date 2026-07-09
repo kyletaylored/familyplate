@@ -22,6 +22,9 @@ importers:
 
   apps/cms:
     dependencies:
+      '@familyplate/shared':
+        specifier: workspace:^
+        version: link:../../packages/shared
       '@opennextjs/cloudflare':
         specifier: ^1.11.0
         version: 1.20.1(next@15.4.11(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.58.2)(babel-plugin-react-compiler@0.0.0-experimental-592953e-20240517)(react-dom@19.2.1(react@19.2.1))(react@19.2.1)(sass@1.77.4))(wrangler@4.61.1)

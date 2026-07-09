@@ -1,22 +1,38 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
+import { RumInit } from "@/components/rum-init";
+import { getSetting } from "@/lib/db/settings";
+import { SETTING_KEYS } from "@/lib/db/schema";
 
 export const metadata: Metadata = {
   title: "FamilyPlate",
   description: "Self-hosted family meal planning",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const [rumEnabled, applicationId, clientToken, site] = await Promise.all([
+    getSetting(SETTING_KEYS.RUM_ENABLED),
+    getSetting(SETTING_KEYS.RUM_APPLICATION_ID),
+    getSetting(SETTING_KEYS.RUM_CLIENT_TOKEN),
+    getSetting(SETTING_KEYS.RUM_SITE),
+  ]);
+
   return (
     <html lang="en">
       <body>
         {children}
         <Toaster />
+        <RumInit
+          enabled={rumEnabled === "1"}
+          applicationId={applicationId ?? ""}
+          clientToken={clientToken ?? ""}
+          site={site || "datadoghq.com"}
+        />
       </body>
     </html>
   );

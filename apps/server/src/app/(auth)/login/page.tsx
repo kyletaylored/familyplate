@@ -1,4 +1,5 @@
 import { LoginForm } from "./login-form";
+import { getGoogleOAuthCredentials } from "@/lib/auth/google-oauth-settings";
 
 const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
@@ -11,7 +12,7 @@ export default async function LoginPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  const googleLoginEnabled = Boolean(process.env.GOOGLE_CLIENT_ID);
+  const googleLoginEnabled = (await getGoogleOAuthCredentials()) !== null;
   const initialError = searchParams.error
     ? (ERROR_MESSAGES[searchParams.error] ?? "Sign-in failed. Please try again.")
     : undefined;

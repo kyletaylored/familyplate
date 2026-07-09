@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
+import { requireRole } from "@/lib/auth/rbac";
 import { autofillPlan } from "@/lib/planner/autofill";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
@@ -11,6 +12,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ plan
   const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "family_manager");
+  if (roleCheck) return roleCheck;
 
   const body = await request.json().catch(() => null);
   const parsed = AutofillRequestSchema.safeParse(body);

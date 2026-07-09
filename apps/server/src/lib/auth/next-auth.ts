@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
+import { getGoogleOAuthCredentials } from "./google-oauth-settings";
 import { verifyAccessToken, signAccessToken, generateRefreshToken, storeRefreshToken } from "./jwt";
 
 async function getCurrentAppUserId(): Promise<string | null> {
@@ -45,61 +46,70 @@ async function startAppSession(userId: string): Promise<void> {
 //  - "google-calendar": links a Google account for Calendar sync onto
 //    whichever app user is currently signed in (read from the app's own
 //    accessToken cookie, since NextAuth's session is separate from it).
-export const authOptions: NextAuthOptions = {
-  pages: {
-    // NextAuth redirects here (with an `error` query param) whenever a
-    // signIn callback above returns false — e.g. a Google account with no
-    // matching app user, or a Calendar link attempted while logged out.
-    error: "/login",
-  },
-  providers: [
-    GoogleProvider({
-      id: "google-login",
-      name: "Google",
-      clientId: process.env.GOOGLE_CLIENT_ID ?? "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-      authorization: { params: { scope: "openid email profile" } },
-    }),
-    GoogleProvider({
-      id: "google-calendar",
-      name: "Google Calendar",
-      clientId: process.env.GOOGLE_CLIENT_ID ?? "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-      authorization: {
-        params: {
-          access_type: "offline",
-          prompt: "consent",
-          scope: "openid email profile https://www.googleapis.com/auth/calendar",
-        },
-      },
-    }),
-  ],
-  callbacks: {
-    async signIn({ user, account }) {
-      if (!account) return false;
+// Built per-request (not a module-level constant) so a DB-stored credential
+// override (Settings > Integrations) can take effect without a restart —
+// see getGoogleOAuthCredentials().
+export async function getAuthOptions(): Promise<NextAuthOptions> {
+  const credentials = await getGoogleOAuthCredentials();
+  const clientId = credentials?.clientId ?? "";
+  const clientSecret = credentials?.clientSecret ?? "";
 
-      if (account.provider === "google-calendar") {
-        const currentUserId = await getCurrentAppUserId();
-        if (!currentUserId || !account.refresh_token) return false;
-        await db
-          .update(users)
-          .set({ googleRefreshToken: account.refresh_token })
-          .where(eq(users.id, currentUserId));
-        return true;
-      }
-
-      if (account.provider === "google-login") {
-        if (!user.email) return false;
-        const existing = await db.query.users.findFirst({
-          where: eq(users.email, user.email),
-        });
-        if (!existing) return false; // no self-registration via Google
-
-        await startAppSession(existing.id);
-        return true;
-      }
-
-      return false;
+  return {
+    pages: {
+      // NextAuth redirects here (with an `error` query param) whenever a
+      // signIn callback above returns false — e.g. a Google account with no
+      // matching app user, or a Calendar link attempted while logged out.
+      error: "/login",
     },
-  },
-};
+    providers: [
+      GoogleProvider({
+        id: "google-login",
+        name: "Google",
+        clientId,
+        clientSecret,
+        authorization: { params: { scope: "openid email profile" } },
+      }),
+      GoogleProvider({
+        id: "google-calendar",
+        name: "Google Calendar",
+        clientId,
+        clientSecret,
+        authorization: {
+          params: {
+            access_type: "offline",
+            prompt: "consent",
+            scope: "openid email profile https://www.googleapis.com/auth/calendar",
+          },
+        },
+      }),
+    ],
+    callbacks: {
+      async signIn({ user, account }) {
+        if (!account) return false;
+
+        if (account.provider === "google-calendar") {
+          const currentUserId = await getCurrentAppUserId();
+          if (!currentUserId || !account.refresh_token) return false;
+          await db
+            .update(users)
+            .set({ googleRefreshToken: account.refresh_token })
+            .where(eq(users.id, currentUserId));
+          return true;
+        }
+
+        if (account.provider === "google-login") {
+          if (!user.email) return false;
+          const existing = await db.query.users.findFirst({
+            where: eq(users.email, user.email),
+          });
+          if (!existing) return false; // no self-registration via Google
+
+          await startAppSession(existing.id);
+          return true;
+        }
+
+        return false;
+      },
+    },
+  };
+}

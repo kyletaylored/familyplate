@@ -140,6 +140,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@datadog/browser-rum':
+        specifier: ^7.5.0
+        version: 7.5.0
       '@familyplate/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1277,6 +1280,23 @@ packages:
   '@ctrl/tinycolor@4.2.0':
     resolution: {integrity: sha512-kzyuwOAQnXJNLS9PSyrk0CWk35nWJW/zl/6KvnTBMFK65gm7U1/Z5BqjxeapjZCIhQcM/DsrEmcbRwDyXyXK4A==}
     engines: {node: '>=14'}
+
+  '@datadog/browser-core@7.5.0':
+    resolution: {integrity: sha512-qvjv0Ox55+x/wxFT8cjIAse1voLVorJd3lg2Q53nJ0CREZ1bqqjo2gDz/Lm4t0fqQnqyqrOncc3X2pg4LxCFzg==}
+
+  '@datadog/browser-rum-core@7.5.0':
+    resolution: {integrity: sha512-Okyq2+y3Dtw5AL4xpw/fT1Dkmyr/Q4na3Wa+D9FU+i1g5i3BGyr6HNUv6L7vCrF6CyDVfCi3Nv90lgdprRCkyQ==}
+
+  '@datadog/browser-rum@7.5.0':
+    resolution: {integrity: sha512-w7T0sAu9wx0zIdAmHM4avwdJW/gu+llCUCyeo5mQO5Qbf7VcA8K9Y+R4ZsNizRC14K5beAAkj5MqdaBC2x+yZg==}
+    peerDependencies:
+      '@datadog/browser-logs': 7.5.0
+    peerDependenciesMeta:
+      '@datadog/browser-logs':
+        optional: true
+
+  '@datadog/js-core@0.0.5':
+    resolution: {integrity: sha512-9cGazfbindLRCcHh7Pgle68SZrSKMr6ScIvtT7XwxTGp38RaskXA/CG4nUojb46nWnsmV+KyH3C8WymkXdgMJg==}
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -12085,6 +12105,23 @@ snapshots:
       sisteransi: 1.0.5
 
   '@ctrl/tinycolor@4.2.0': {}
+
+  '@datadog/browser-core@7.5.0':
+    dependencies:
+      '@datadog/js-core': 0.0.5
+
+  '@datadog/browser-rum-core@7.5.0':
+    dependencies:
+      '@datadog/browser-core': 7.5.0
+      '@datadog/js-core': 0.0.5
+
+  '@datadog/browser-rum@7.5.0':
+    dependencies:
+      '@datadog/browser-core': 7.5.0
+      '@datadog/browser-rum-core': 7.5.0
+      '@datadog/js-core': 0.0.5
+
+  '@datadog/js-core@0.0.5': {}
 
   '@drizzle-team/brocli@0.10.2': {}
 

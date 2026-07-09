@@ -1,16 +1,32 @@
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
+import { hasRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
-import { settings as settingsTable } from "@/lib/db/schema";
+import { settings as settingsTable, SETTING_KEYS } from "@/lib/db/schema";
+import { getGoogleOAuthSource } from "@/lib/auth/google-oauth-settings";
 import { SettingsForm } from "./settings-form";
 
+const NEVER_SEND_TO_CLIENT: string[] = [
+  SETTING_KEYS.KIDS_MODE_PIN_HASH,
+  SETTING_KEYS.GEMINI_API_KEY_ENC,
+  SETTING_KEYS.GEMINI_API_KEY_IV,
+  SETTING_KEYS.PEXELS_API_KEY_ENC,
+  SETTING_KEYS.PEXELS_API_KEY_IV,
+  SETTING_KEYS.GOOGLE_OAUTH_CLIENT_ID_ENC,
+  SETTING_KEYS.GOOGLE_OAUTH_CLIENT_ID_IV,
+  SETTING_KEYS.GOOGLE_OAUTH_CLIENT_SECRET_ENC,
+  SETTING_KEYS.GOOGLE_OAUTH_CLIENT_SECRET_IV,
+];
+
 export default async function SettingsPage() {
-  await requireUser();
+  const user = await requireUser();
+  if (!hasRole(user, "admin")) redirect("/planner");
 
   const allSettings = await db.select().from(settingsTable);
 
   const settingsMap: Record<string, string> = {};
   for (const row of allSettings) {
-    if (!row.key.includes("pin_hash") && !row.key.includes("gemini_api_key")) {
+    if (!NEVER_SEND_TO_CLIENT.includes(row.key)) {
       settingsMap[row.key] = row.value ?? "";
     }
   }
@@ -21,7 +37,14 @@ export default async function SettingsPage() {
         <span aria-hidden>🌿</span> Settings
       </h1>
 
-      <SettingsForm initial={settingsMap} />
+      <SettingsForm
+        initial={settingsMap}
+        googleOAuthSource={await getGoogleOAuthSource()}
+        otelStatus={{
+          enabled: process.env.OTEL_ENABLED === "1",
+          endpoint: process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? null,
+        }}
+      />
     </div>
   );
 }

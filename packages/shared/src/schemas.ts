@@ -25,6 +25,24 @@ export const UpdateProfileSchema = z.object({
   newPassword: z.string().min(8).optional(),
 });
 
+// User management (admin only) — distinct from UpdateProfileSchema, which is
+// the self-service "edit my own account" shape and never touches role.
+export const ROLES = ["admin", "family_manager", "household_member"] as const;
+export const CreateUserSchema = z.object({
+  name: z.string().min(1),
+  username: z.string().min(1),
+  password: z.string().min(8),
+  role: z.enum(ROLES),
+  email: z.string().email().nullable().optional(),
+  familyMemberId: z.string().optional(), // link to an existing loginless member instead of creating a new one
+});
+export const AdminUpdateUserSchema = z.object({
+  name: z.string().min(1).optional(),
+  email: z.string().email().nullable().optional(),
+  role: z.enum(ROLES).optional(),
+  password: z.string().min(8).optional(), // admin-initiated reset, sets directly (no current-password check)
+});
+
 // Avoidance flags (computed, not stored) — declared before RecipeSchema, which references it
 export const AvoidanceFlagSchema = z.object({
   memberId: z.string(),

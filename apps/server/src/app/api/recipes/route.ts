@@ -4,6 +4,7 @@ import { and, eq, gte, lte, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { CreateRecipeSchema } from "@familyplate/shared";
 import { requireAuth } from "@/lib/auth/middleware";
+import { requireRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
 import { recipes, recipeComponents, ingredients, familyMembers } from "@/lib/db/schema";
 import { serializeRecipe } from "@/lib/recipes/serialize";
@@ -72,6 +73,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "family_manager");
+  if (roleCheck) return roleCheck;
   const { user } = authResult;
 
   const body = await request.json().catch(() => null);

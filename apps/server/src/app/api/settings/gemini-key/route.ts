@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { GeminiKeyRequestSchema } from "@familyplate/shared";
 import { requireAuth } from "@/lib/auth/middleware";
+import { requireRole } from "@/lib/auth/rbac";
 import { storeGeminiKey, validateGeminiKey, clearGeminiKey } from "@/lib/ai/gemini";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
@@ -8,6 +9,8 @@ import { ErrorCodes } from "@/lib/api/errors";
 export async function POST(request: NextRequest) {
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "admin");
+  if (roleCheck) return roleCheck;
 
   const body = await request.json().catch(() => null);
   const parsed = GeminiKeyRequestSchema.safeParse(body);
@@ -25,6 +28,8 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "admin");
+  if (roleCheck) return roleCheck;
 
   await clearGeminiKey();
   return ok({});

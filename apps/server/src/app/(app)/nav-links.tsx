@@ -12,16 +12,19 @@ const NAV_LINKS = [
   { href: "/settings", label: "Settings" },
 ];
 
+const ADMIN_NAV_LINK = { href: "/users", label: "Users" };
+
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SidebarNav() {
+export function SidebarNav({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
+  const links = isAdmin ? [...NAV_LINKS, ADMIN_NAV_LINK] : NAV_LINKS;
 
   return (
     <nav className="flex flex-1 flex-col gap-1">
-      {NAV_LINKS.map((link) => (
+      {links.map((link) => (
         <Link
           key={link.href}
           href={link.href}

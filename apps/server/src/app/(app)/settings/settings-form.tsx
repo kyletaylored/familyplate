@@ -1,20 +1,67 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 
-export function SettingsForm({ initial }: { initial: Record<string, string> }) {
+type ResetMode = "data-only" | "full" | null;
+
+const RESET_COPY: Record<Exclude<ResetMode, null>, { title: string; description: string }> = {
+  "data-only": {
+    title: "Reset household data",
+    description:
+      "Deletes all recipes, meal plans, family members, and their photos. Keeps your login and integrations (API keys, Google, etc).",
+  },
+  full: {
+    title: "Full factory reset",
+    description:
+      "Deletes everything — recipes, meal plans, family members, logins, and all settings — and returns the app to first-run setup.",
+  },
+};
+
+type GoogleOAuthSource = "database" | "env" | "none";
+
+export function SettingsForm({
+  initial,
+  googleOAuthSource,
+  otelStatus,
+}: {
+  initial: Record<string, string>;
+  googleOAuthSource: GoogleOAuthSource;
+  otelStatus: { enabled: boolean; endpoint: string | null };
+}) {
+  const router = useRouter();
   const { toast } = useToast();
   const [householdName, setHouseholdName] = useState(initial.household_name ?? "");
   const [weekdayMax, setWeekdayMax] = useState(initial.complexity_weekday_max ?? "2");
   const [weekendMax, setWeekendMax] = useState(initial.complexity_weekend_max ?? "4");
   const [geminiKey, setGeminiKey] = useState("");
   const [pexelsKey, setPexelsKey] = useState("");
+  const [googleClientId, setGoogleClientId] = useState("");
+  const [googleClientSecret, setGoogleClientSecret] = useState("");
+  const [oauthSource, setOauthSource] = useState<GoogleOAuthSource>(googleOAuthSource);
+  const [savingOAuth, setSavingOAuth] = useState(false);
+  const [rumEnabled, setRumEnabled] = useState(initial.rum_enabled === "1");
+  const [rumApplicationId, setRumApplicationId] = useState(initial.rum_application_id ?? "");
+  const [rumClientToken, setRumClientToken] = useState(initial.rum_client_token ?? "");
+  const [rumSite, setRumSite] = useState(initial.rum_site || "datadoghq.com");
+  const [savingRum, setSavingRum] = useState(false);
   const [kidsPin, setKidsPin] = useState("");
   const [saving, setSaving] = useState(false);
+  const [resetMode, setResetMode] = useState<ResetMode>(null);
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetting, setResetting] = useState(false);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -68,6 +115,58 @@ export function SettingsForm({ initial }: { initial: Record<string, string> }) {
     toast({ title: "Pexels API key saved" });
   }
 
+  async function handleSaveGoogleOAuth() {
+    if (!googleClientId.trim() || !googleClientSecret.trim()) return;
+    setSavingOAuth(true);
+    const res = await fetch("/api/settings/google-oauth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId: googleClientId, clientSecret: googleClientSecret }),
+    });
+    setSavingOAuth(false);
+    if (!res.ok) {
+      toast({ title: "Failed to save Google OAuth credentials", variant: "destructive" });
+      return;
+    }
+    setGoogleClientId("");
+    setGoogleClientSecret("");
+    setOauthSource("database");
+    toast({ title: "Google OAuth credentials saved" });
+  }
+
+  async function handleClearGoogleOAuth() {
+    setSavingOAuth(true);
+    const res = await fetch("/api/settings/google-oauth", { method: "DELETE" });
+    setSavingOAuth(false);
+    if (!res.ok) {
+      toast({ title: "Failed to revert to .env", variant: "destructive" });
+      return;
+    }
+    const json = await res.json();
+    setOauthSource(json.data.source);
+    toast({ title: "Reverted to .env credentials" });
+  }
+
+  async function handleSaveRum() {
+    setSavingRum(true);
+    const res = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rum_enabled: rumEnabled ? "1" : "0",
+        rum_application_id: rumApplicationId,
+        rum_client_token: rumClientToken,
+        rum_site: rumSite,
+      }),
+    });
+    setSavingRum(false);
+    if (!res.ok) {
+      toast({ title: "Failed to save RUM settings", variant: "destructive" });
+      return;
+    }
+    toast({ title: "RUM settings saved — takes effect on next page load" });
+  }
+
   async function handleSaveKidsPin() {
     if (!/^\d{4,6}$/.test(kidsPin)) {
       toast({ title: "PIN must be 4-6 digits", variant: "destructive" });
@@ -84,6 +183,30 @@ export function SettingsForm({ initial }: { initial: Record<string, string> }) {
     }
     setKidsPin("");
     toast({ title: "Kids mode PIN saved" });
+  }
+
+  async function handleFactoryReset() {
+    if (!resetMode || resetConfirm !== "RESET") return;
+    setResetting(true);
+    const res = await fetch("/api/settings/factory-reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: resetMode, confirm: resetConfirm }),
+    });
+    setResetting(false);
+    if (!res.ok) {
+      toast({ title: "Reset failed", variant: "destructive" });
+      return;
+    }
+    const wasFullReset = resetMode === "full";
+    setResetMode(null);
+    setResetConfirm("");
+    if (wasFullReset) {
+      router.push("/setup");
+    } else {
+      toast({ title: "Household data reset" });
+      router.refresh();
+    }
   }
 
   return (
@@ -170,6 +293,105 @@ export function SettingsForm({ initial }: { initial: Record<string, string> }) {
 
       <Card>
         <CardHeader>
+          <CardTitle className="text-sm">Integrations — Google OAuth</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            Used for &quot;Sign in with Google&quot; and Google Calendar sync. Currently sourced
+            from{" "}
+            <span className="font-medium text-foreground">
+              {oauthSource === "database" ? "these settings" : oauthSource === "env" ? ".env" : "nowhere (not configured)"}
+            </span>
+            . Values entered here take precedence over .env, without a restart.
+          </p>
+          <label className="block text-sm">
+            Client ID
+            <Input
+              placeholder="Google OAuth client ID"
+              value={googleClientId}
+              onChange={(e) => setGoogleClientId(e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            Client secret
+            <Input
+              type="password"
+              placeholder="Google OAuth client secret"
+              value={googleClientSecret}
+              onChange={(e) => setGoogleClientSecret(e.target.value)}
+            />
+          </label>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              onClick={handleSaveGoogleOAuth}
+              disabled={savingOAuth || !googleClientId.trim() || !googleClientSecret.trim()}
+            >
+              Save
+            </Button>
+            {oauthSource === "database" && (
+              <Button type="button" variant="outline" onClick={handleClearGoogleOAuth} disabled={savingOAuth}>
+                Revert to .env
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Observability</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <p className="text-sm font-medium">OpenTelemetry (server traces &amp; metrics)</p>
+            <p className="text-xs text-muted-foreground">
+              {otelStatus.enabled
+                ? `Enabled — exporting to ${otelStatus.endpoint ?? "the default OTLP endpoint"}.`
+                : "Disabled."}{" "}
+              Controlled by <code className="font-mono">OTEL_ENABLED</code> in your environment —
+              it&apos;s started once at process boot, so it can&apos;t be toggled live from here;
+              change the env var and restart the container to flip it.
+            </p>
+          </div>
+
+          <div className="space-y-3 border-t pt-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium">Datadog RUM (browser monitoring)</p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={rumEnabled}
+                  onChange={(e) => setRumEnabled(e.target.checked)}
+                />
+                Enabled
+              </label>
+            </div>
+            <label className="block text-sm">
+              Application ID
+              <Input value={rumApplicationId} onChange={(e) => setRumApplicationId(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              Client token
+              <Input
+                type="password"
+                value={rumClientToken}
+                onChange={(e) => setRumClientToken(e.target.value)}
+              />
+            </label>
+            <label className="block text-sm">
+              Site
+              <Input value={rumSite} onChange={(e) => setRumSite(e.target.value)} placeholder="datadoghq.com" />
+            </label>
+            <Button type="button" onClick={handleSaveRum} disabled={savingRum}>
+              {savingRum ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle className="text-sm">Kids mode PIN</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -190,6 +412,61 @@ export function SettingsForm({ initial }: { initial: Record<string, string> }) {
           </div>
         </CardContent>
       </Card>
+
+      <Card className="border-destructive/50">
+        <CardHeader>
+          <CardTitle className="text-sm text-destructive">Danger zone</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
+            <div>
+              <p className="text-sm font-medium">Reset household data</p>
+              <p className="text-xs text-muted-foreground">
+                Wipe recipes, meal plans, and family members. Keeps your login and integrations.
+              </p>
+            </div>
+            <Button variant="destructive" onClick={() => setResetMode("data-only")}>
+              Reset data
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
+            <div>
+              <p className="text-sm font-medium">Full factory reset</p>
+              <p className="text-xs text-muted-foreground">
+                Wipe everything, including logins and settings. Returns to first-run setup.
+              </p>
+            </div>
+            <Button variant="destructive" onClick={() => setResetMode("full")}>
+              Factory reset
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={resetMode !== null} onOpenChange={(open) => !open && setResetMode(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{resetMode ? RESET_COPY[resetMode].title : ""}</DialogTitle>
+            <DialogDescription>{resetMode ? RESET_COPY[resetMode].description : ""}</DialogDescription>
+          </DialogHeader>
+          <label className="block text-sm">
+            Type <span className="font-mono font-semibold">RESET</span> to confirm
+            <Input value={resetConfirm} onChange={(e) => setResetConfirm(e.target.value)} />
+          </label>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setResetMode(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleFactoryReset}
+              disabled={resetting || resetConfirm !== "RESET"}
+            >
+              {resetting ? "Resetting..." : "Confirm reset"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

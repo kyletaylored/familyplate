@@ -216,6 +216,14 @@ export const SETTING_KEYS = {
   GEMINI_API_KEY_IV: "gemini_api_key_iv",
   PEXELS_API_KEY_ENC: "pexels_api_key_encrypted",
   PEXELS_API_KEY_IV: "pexels_api_key_iv",
+  GOOGLE_OAUTH_CLIENT_ID_ENC: "google_oauth_client_id_encrypted",
+  GOOGLE_OAUTH_CLIENT_ID_IV: "google_oauth_client_id_iv",
+  GOOGLE_OAUTH_CLIENT_SECRET_ENC: "google_oauth_client_secret_encrypted",
+  GOOGLE_OAUTH_CLIENT_SECRET_IV: "google_oauth_client_secret_iv",
+  RUM_ENABLED: "rum_enabled",
+  RUM_APPLICATION_ID: "rum_application_id",
+  RUM_CLIENT_TOKEN: "rum_client_token",
+  RUM_SITE: "rum_site",
   SETUP_COMPLETE: "setup_complete",
 } as const;
 

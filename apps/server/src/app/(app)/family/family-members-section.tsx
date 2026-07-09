@@ -2,11 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, KeyRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +22,13 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
+
+type Role = "admin" | "family_manager" | "household_member";
+const ROLE_LABELS: Record<Role, string> = {
+  admin: "Admin",
+  family_manager: "Family manager",
+  household_member: "Household member",
+};
 
 interface MemberWithAvoidances {
   id: string;
@@ -47,7 +61,15 @@ function MemberAvatar({ icon, avatarColor }: { icon: string | null; avatarColor:
   );
 }
 
-export function FamilyMembersSection({ members }: { members: MemberWithAvoidances[] }) {
+const EMPTY_LOGIN_DRAFT = { username: "", password: "", role: "household_member" as Role };
+
+export function FamilyMembersSection({
+  members,
+  canManageLogins = false,
+}: {
+  members: MemberWithAvoidances[];
+  canManageLogins?: boolean;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [avoidanceDrafts, setAvoidanceDrafts] = useState<Record<string, string>>({});
@@ -55,6 +77,8 @@ export function FamilyMembersSection({ members }: { members: MemberWithAvoidance
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [grantingLoginId, setGrantingLoginId] = useState<string | null>(null);
+  const [loginDraft, setLoginDraft] = useState(EMPTY_LOGIN_DRAFT);
 
   const editingMember = members.find((m) => m.id === editingId) ?? null;
 
@@ -144,7 +168,35 @@ export function FamilyMembersSection({ members }: { members: MemberWithAvoidance
     router.refresh();
   }
 
+  async function saveGrantLogin() {
+    if (!grantingLoginId || !loginDraft.username.trim() || loginDraft.password.length < 8) return;
+    const member = members.find((m) => m.id === grantingLoginId);
+    if (!member) return;
+    setSaving(true);
+    const res = await fetch("/api/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: member.name,
+        username: loginDraft.username,
+        password: loginDraft.password,
+        role: loginDraft.role,
+        familyMemberId: member.id,
+      }),
+    });
+    setSaving(false);
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      toast({ title: json?.error?.message ?? "Failed to create login", variant: "destructive" });
+      return;
+    }
+    setGrantingLoginId(null);
+    setLoginDraft(EMPTY_LOGIN_DRAFT);
+    router.refresh();
+  }
+
   const dialogOpen = adding || editingId !== null;
+  const grantingLoginMember = members.find((m) => m.id === grantingLoginId) ?? null;
 
   return (
     <div className="space-y-4">
@@ -163,6 +215,20 @@ export function FamilyMembersSection({ members }: { members: MemberWithAvoidance
                 </div>
               </div>
               <div className="flex gap-1">
+                {canManageLogins && !member.userId && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => {
+                      setGrantingLoginId(member.id);
+                      setLoginDraft(EMPTY_LOGIN_DRAFT);
+                    }}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    <span className="sr-only">Give {member.name} a login</span>
+                  </Button>
+                )}
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(member)}>
                   <Pencil className="h-4 w-4" />
                   <span className="sr-only">Edit {member.name}</span>
@@ -273,6 +339,62 @@ export function FamilyMembersSection({ members }: { members: MemberWithAvoidance
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {canManageLogins && (
+        <Dialog open={grantingLoginId !== null} onOpenChange={(open) => !open && setGrantingLoginId(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Give {grantingLoginMember?.name ?? ""} a login</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <label className="block text-sm">
+                Username
+                <Input
+                  value={loginDraft.username}
+                  onChange={(e) => setLoginDraft((d) => ({ ...d, username: e.target.value }))}
+                />
+              </label>
+              <label className="block text-sm">
+                Password
+                <Input
+                  type="password"
+                  value={loginDraft.password}
+                  onChange={(e) => setLoginDraft((d) => ({ ...d, password: e.target.value }))}
+                />
+              </label>
+              <label className="block text-sm">
+                Role
+                <Select
+                  value={loginDraft.role}
+                  onValueChange={(value) => setLoginDraft((d) => ({ ...d, role: value as Role }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(ROLE_LABELS) as Role[]).map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {ROLE_LABELS[role]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setGrantingLoginId(null)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={saveGrantLogin}
+                disabled={saving || !loginDraft.username.trim() || loginDraft.password.length < 8}
+              >
+                {saving ? "Creating..." : "Create login"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

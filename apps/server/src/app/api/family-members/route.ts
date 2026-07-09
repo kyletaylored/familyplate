@@ -3,6 +3,7 @@ import { type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { CreateFamilyMemberSchema } from "@familyplate/shared";
 import { requireAuth } from "@/lib/auth/middleware";
+import { requireRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
 import { familyMembers, memberAvoidances } from "@/lib/db/schema";
 import { ok, err } from "@/lib/api/response";
@@ -29,6 +30,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "family_manager");
+  if (roleCheck) return roleCheck;
 
   const body = await request.json().catch(() => null);
   const parsed = CreateFamilyMemberSchema.safeParse(body);

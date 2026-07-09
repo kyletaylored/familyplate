@@ -2,8 +2,9 @@ import { type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { UpdateFamilyMemberSchema } from "@familyplate/shared";
 import { requireAuth } from "@/lib/auth/middleware";
+import { requireRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
-import { familyMembers, memberAvoidances } from "@/lib/db/schema";
+import { familyMembers, memberAvoidances, recipes, mealRatings } from "@/lib/db/schema";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
@@ -11,6 +12,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
   const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "family_manager");
+  if (roleCheck) return roleCheck;
 
   const existing = await db.query.familyMembers.findFirst({
     where: eq(familyMembers.id, params.id),
@@ -43,12 +46,27 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
   const params = await props.params;
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "family_manager");
+  if (roleCheck) return roleCheck;
 
   const existing = await db.query.familyMembers.findFirst({
     where: eq(familyMembers.id, params.id),
   });
   if (!existing) return err(ErrorCodes.NOT_FOUND, "Family member not found", 404);
 
+  // recipes.created_by_member_id and meal_ratings.rated_by_member_id lost
+  // their FK action when added via a later ALTER TABLE migration (SQLite
+  // limitation, same as family_members.user_id) — null them out explicitly
+  // rather than relying on an ON DELETE SET NULL that isn't actually in
+  // effect at the DB level, or this delete throws a raw FK error.
+  await db
+    .update(recipes)
+    .set({ createdByMemberId: null })
+    .where(eq(recipes.createdByMemberId, params.id));
+  await db
+    .update(mealRatings)
+    .set({ ratedByMemberId: null })
+    .where(eq(mealRatings.ratedByMemberId, params.id));
   await db.delete(familyMembers).where(eq(familyMembers.id, params.id));
   return ok({});
 }

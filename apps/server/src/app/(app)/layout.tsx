@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
+import { hasRole } from "@/lib/auth/rbac";
 import { getSetting } from "@/lib/db/settings";
 import { SETTING_KEYS } from "@/lib/db/schema";
 import { resolveAvatarSrc } from "@/lib/avatar";
@@ -11,6 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const householdName = (await getSetting(SETTING_KEYS.HOUSEHOLD_NAME)) ?? "Our Family";
   const avatarSrc = resolveAvatarSrc(user);
+  const isAdmin = hasRole(user, "admin");
 
   return (
     <div className="flex min-h-screen">
@@ -18,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <p className="mb-6 flex items-center gap-2 text-lg font-semibold">
           <span aria-hidden>🌿</span> {householdName}
         </p>
-        <SidebarNav />
+        <SidebarNav isAdmin={isAdmin} />
         <Link
           href="/profile"
           className="mt-4 flex items-center gap-2 rounded-md border p-2 text-sm hover:bg-accent hover:text-accent-foreground"

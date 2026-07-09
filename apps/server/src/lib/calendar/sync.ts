@@ -3,6 +3,7 @@ import { db } from "@/lib/db/client";
 import { users, mealPlans, mealPlanEntries, recipes } from "@/lib/db/schema";
 import { getSetting } from "@/lib/db/settings";
 import { SETTING_KEYS } from "@/lib/db/schema";
+import { getGoogleOAuthCredentials } from "@/lib/auth/google-oauth-settings";
 import { aggregateShoppingList } from "@/lib/shopping/aggregate";
 
 async function getAccessTokenForUser(userId: string): Promise<string> {
@@ -11,12 +12,17 @@ async function getAccessTokenForUser(userId: string): Promise<string> {
     throw new Error("CALENDAR_ERROR: Google account not linked");
   }
 
+  const credentials = await getGoogleOAuthCredentials();
+  if (!credentials) {
+    throw new Error("CALENDAR_ERROR: Google OAuth is not configured");
+  }
+
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID ?? "",
-      client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      client_id: credentials.clientId,
+      client_secret: credentials.clientSecret,
       refresh_token: user.googleRefreshToken,
       grant_type: "refresh_token",
     }),

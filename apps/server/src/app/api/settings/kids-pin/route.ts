@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { requireAuth } from "@/lib/auth/middleware";
+import { requireRole } from "@/lib/auth/rbac";
 import { setSetting } from "@/lib/db/settings";
 import { SETTING_KEYS } from "@/lib/db/schema";
 import { ok, err } from "@/lib/api/response";
@@ -12,6 +13,8 @@ const SetPinSchema = z.object({ pin: z.string().min(4).max(6).regex(/^\d+$/) });
 export async function POST(request: NextRequest) {
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
+  const roleCheck = requireRole(authResult, "admin");
+  if (roleCheck) return roleCheck;
 
   const body = await request.json().catch(() => null);
   const parsed = SetPinSchema.safeParse(body);

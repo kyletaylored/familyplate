@@ -13,11 +13,11 @@ export default function RootLayout() {
 
   useEffect(() => {
     (async () => {
-      const [serverUrl, accessToken] = await Promise.all([
+      const [serverUrl, token] = await Promise.all([
         SecureStore.getItemAsync(SECURE_STORE_KEYS.SERVER_URL),
-        SecureStore.getItemAsync(SECURE_STORE_KEYS.ACCESS_TOKEN),
+        SecureStore.getItemAsync(SECURE_STORE_KEYS.TOKEN),
       ]);
-      setAuthenticated(Boolean(serverUrl && accessToken));
+      setAuthenticated(Boolean(serverUrl && token));
       setReady(true);
       await SplashScreen.hideAsync();
     })();

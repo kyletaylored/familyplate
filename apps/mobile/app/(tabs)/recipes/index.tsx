@@ -3,10 +3,21 @@ import { useRouter } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { View, Text, TextInput, Pressable, Switch } from "react-native";
 import { CUISINES } from "@familyplate/shared";
-import type { Recipe } from "@familyplate/shared";
 import { RecipeCard } from "@/components/recipe-card";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, ApiList } from "@/lib/api/client";
 import { cacheRecipes, getCachedRecipes } from "@/lib/cache/local-cache";
+
+// Payload's recipe shape — see the note in (tabs)/settings/index.tsx about
+// why this isn't imported from @familyplate/shared for now.
+interface Recipe {
+  id: number;
+  name: string;
+  description: string | null;
+  cuisine: string | null;
+  complexity: number | null;
+  kidFriendly: boolean;
+  imageUrl: string | null;
+}
 
 export default function RecipesScreen() {
   const router = useRouter();
@@ -17,19 +28,23 @@ export default function RecipesScreen() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadRecipes = useCallback(async () => {
+    // Payload's REST query syntax is where[field][operator]=value, not the
+    // old app's flat ?search=&cuisine=&kid_friendly= — multiple where[]
+    // params are implicitly ANDed together.
     const params = new URLSearchParams({ limit: "50" });
-    if (search) params.set("search", search);
-    if (cuisine) params.set("cuisine", cuisine);
-    if (kidFriendlyOnly) params.set("kid_friendly", "1");
+    if (search) params.set("where[name][contains]", search);
+    if (cuisine) params.set("where[cuisine][equals]", cuisine);
+    if (kidFriendlyOnly) params.set("where[kidFriendly][equals]", "true");
 
     try {
-      const res = await apiClient.get<{ items: Recipe[] }>(`/api/recipes?${params.toString()}`);
-      if (res.data) {
-        setRecipes(res.data.items);
-        await cacheRecipes(res.data.items);
-      }
+      const res = await apiClient.get<ApiList<Recipe>>(`/api/recipes?${params.toString()}`);
+      setRecipes(res.items);
+      await cacheRecipes(res.items as never);
     } catch {
-      setRecipes(await getCachedRecipes());
+      // The offline cache (lib/cache/local-cache.ts) still stores the old
+      // @familyplate/shared Recipe shape — reconciling the cache layer with
+      // the new backend's shape is follow-up work, not done here.
+      setRecipes((await getCachedRecipes()) as never);
     }
   }, [search, cuisine, kidFriendlyOnly]);
 
@@ -68,12 +83,18 @@ export default function RecipesScreen() {
 
       <FlashList
         data={recipes}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
         estimatedItemSize={96}
         contentContainerStyle={{ padding: 12 }}
         renderItem={({ item }) => (
           <View className="mb-2">
-            <RecipeCard recipe={item} size="card" onPress={() => router.push(`/recipes/${item.id}`)} />
+            {/* TODO: RecipeCard's prop type is still @familyplate/shared's
+                Recipe (string id, avgRating/avoidanceFlags computed
+                server-side) — this backend doesn't compute those on the
+                list endpoint yet. Cast is a stopgap; reconciling the shared
+                type (or adding a Payload afterRead hook to compute them) is
+                follow-up work, not done as part of this pass. */}
+            <RecipeCard recipe={item as never} size="card" onPress={() => router.push(`/recipes/${item.id}`)} />
           </View>
         )}
       />

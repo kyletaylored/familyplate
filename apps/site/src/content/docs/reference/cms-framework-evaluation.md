@@ -1,11 +1,14 @@
 ---
 title: "Evaluation: adopting a CMS framework (Payload CMS)"
-description: Whether to build FamilyPlate's data/API layer on Payload CMS instead of hand-rolled Drizzle + REST routes, and what a spike would look like.
+description: Whether to build FamilyPlate's data/API layer on Payload CMS instead of hand-rolled Drizzle + REST routes — desk research, a spike, and its results.
 ---
 
-**Status: evaluation, no decision made.** This is research + a recommendation, not a plan to execute
-yet. Nothing here should be implemented without an explicit go-ahead, and even then the recommendation
-below is to spike first, not migrate everything outright.
+**Status: spiked, not adopted.** The desk-research recommendation below (spike before deciding) was
+carried out in an isolated worktree against a copy of the dev database. The spike's actual findings
+are in "What the spike found" and reverse the headline conclusion of the desk research: the
+"incremental, non-destructive adoption" premise that made Payload the standout candidate does not
+hold up in practice. Current recommendation: **do not adopt Payload**, at least not as an incremental
+migration — see the verdict at the bottom.
 
 ## The question
 
@@ -80,32 +83,80 @@ switching cost by a wide margin, and the only option where "spike it without com
   documented gap is the Point/geo field type, irrelevant here), but it's worth naming as the
   less-proven path, given FamilyPlate's zero-ops self-hosting story is committed to SQLite.
 
-## Recommendation
+## What the spike found
 
-**Spike before deciding, don't migrate outright.** The switching cost is genuinely lower than it looks
-at first (incremental adoption, Drizzle-compatible, installs into the existing app), and the upside
-(access control, less hand-written API surface, real plugin story) directly matches what was asked
-for — but the two biggest unknowns (auth re-wiring, mobile API shape) are exactly the kind of thing
-that's cheap to de-risk with a small spike and expensive to discover mid-migration.
+Carried out in an isolated git worktree, against a throwaway copy of the dev database — no changes
+to the real app. Payload 3.85.2, one collection (`family_members`), all five items from the original
+spike plan.
 
-**Proposed spike (time-boxed, on a disposable copy of the dev DB, no changes to the running app):**
+**1. Schema bring-up — the incremental-adoption premise fails.** `beforeSchemaInit` doesn't do what
+the desk research implied: it only lets you add extra columns/indices to a table Payload *itself*
+generates from field config — it can't accept an existing, foreign table definition wholesale.
+The actual candidate mechanism, Payload's dev-mode schema `push`, does correctly recognize a
+same-named table as the same table when the collection slug matches (no drop/recreate) — but it also
+throws an interactive "table created or renamed from another table?" prompt for **every other
+unrelated table in the database** that Payload's config doesn't know about (recipes, meal_plans,
+etc.), because it can't tell "unrelated pre-existing table" apart from "renamed collection." Answering
+that prompt wrong on a real install could rename or drop something unrelated. Payload's non-interactive
+`migrate` mode is worse for this purpose: it has no live-DB introspection at all and generates a
+plain `CREATE TABLE`, which fails outright (`table already exists`) against a database that already
+has the table. **There is no clean, safe, incremental way to bring Payload in over an existing schema
+today** — this was the single most important thing the spike was run to test, and it's the one that
+didn't hold up.
 
-1. Install Payload into a throwaway branch of `apps/server`, pointed at a copy of the SQLite DB.
-2. Model **one** real collection — `family_members` is a good choice, since it's the app's actual
-   first-class identity and has both a simple shape and a real relationship (`userId` → `users`) to
-   prove out.
-3. Confirm Payload's `beforeSchemaInit` hook can bring in the existing Drizzle table without dropping/
-   recreating it.
-4. Express the three-tier RBAC as a Payload access-control function on that collection; confirm it can
-   do what `requireRole()` does today.
-5. Wire a minimal custom auth strategy that trusts the existing `accessToken` cookie/JWT (from
-   `lib/auth/jwt.ts`) — the actual test of "Payload doesn't need to own the auth ceremony."
-6. Hit the auto-generated REST endpoint from a plain `fetch()` and compare its response shape against
-   `lib/api/response.ts`'s envelope — this answers the mobile-app-compatibility question concretely
-   instead of theoretically.
-7. Write up what was learned and make the real go/no-go call from there, with actual evidence instead
-   of documentation-reading.
+**2. RBAC access control — genuinely clean.** Translated directly, no fighting the framework:
 
-This is deliberately scoped to answer the two open questions (auth, API shape) without touching
-anything that currently works, and without pre-committing to a multi-week migration before knowing
-whether it's actually smooth.
+```js
+access: {
+  read:   ({ req }) => Boolean(req.user),
+  create: ({ req }) => Boolean(req.user) && ["admin", "family_manager"].includes(req.user.role),
+  update: ({ req }) => Boolean(req.user) && ["admin", "family_manager"].includes(req.user.role),
+  delete: ({ req }) => Boolean(req.user) && req.user.role === "admin",
+}
+```
+
+Verified over real HTTP: unauthenticated → `403`; authenticated `household_member` → read succeeds,
+write denied; authenticated `admin` → write succeeds. As clean as `hasRole()`/`requireRole()`.
+
+**3. Custom auth strategy — the smoothest part of the whole spike.** A `collections.users.auth.strategies`
+entry that parses the existing `accessToken` cookie/Bearer header and verifies it the same way
+`verifyAccessToken()` does (via `jose`), returning a resolved Payload user. `disableLocalStrategy: true`
+cleanly removes Payload's own login. Confirms the desk research's "Payload shouldn't own the auth
+ceremony, just trust an external one" pattern works exactly as advertised.
+
+**4. REST response shape — real translation work, not a drop-in shim.** Payload returns three
+different shapes for three operations: a list is
+`{ docs, hasNextPage, hasPrevPage, limit, page, totalDocs, totalPages, ... }`, a single document is
+the bare object with no wrapper, and a create response is `{ doc, message }`; errors are
+`{ errors: [{ message }] }`. Matching `{ data, error }` needs per-verb re-shaping logic, not a
+one-size passthrough — doable, but a real piece of code to write and maintain, not a free
+compatibility layer.
+
+**5. Other real friction found:**
+- Getting Payload running at all required bumping the spike's `apps/server` from Next 14/React 18 to
+  Next 16/React 19 first (a peer-dependency requirement) — **not a real cost for FamilyPlate itself**,
+  since the actual codebase already completed that upgrade in an earlier session; this was purely an
+  artifact of the spike's worktree being branched from an older point, not a live finding.
+- `package.json` needed `"type": "module"` added, or Payload's CLI crashes loading
+  `@payloadcms/richtext-lexical` (`ERR_REQUIRE_ASYNC_MODULE`).
+- Payload's SQLite adapter and this app's own boot-time `runStartup()` (migrations + seeding) both
+  try to own the same physical SQLite file's schema lifecycle — they are mutually destructive on
+  startup (`table already exists`) unless one side is disabled. This is a structural conflict, not a
+  config tweak.
+- Incidentally surfaced a real, pre-existing, unrelated bug worth fixing regardless of any CMS
+  decision: `next.config.mjs`'s `experimental.serverComponentsExternalPackages` is the pre-Next-15
+  key name — Next 16 wants the top-level `serverExternalPackages` field (already correctly used
+  elsewhere per this session's own history; this one usage appears to be stale).
+
+## Verdict
+
+**Do not adopt Payload as an incremental migration.** The two integration points this project cared
+most about (RBAC, auth trust) work exactly as hoped — that part of the original evaluation holds up.
+But the property that made Payload the standout candidate over Directus/Strapi in the first place —
+"the only one that lets you adopt incrementally, collection by collection, without a big-bang
+rewrite" — turned out not to be true once actually tested against a real multi-table schema. What
+remains is a full rewrite-and-cutover proposition (re-express every collection, accept or work around
+Payload's own relationship-column naming, resolve the dual-schema-ownership conflict, and build a
+real per-verb REST translation layer) — a much bigger decision than "spike it first," and not one to
+make based on this evaluation alone. If this gets revisited later, it should be framed and scoped as
+"should we rewrite the data/API layer onto Payload," not "should we incrementally adopt it."

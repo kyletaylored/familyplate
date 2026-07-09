@@ -153,7 +153,12 @@ export interface User {
   emailVerified?: string | null;
   name: string;
   image?: string | null;
+  /**
+   * Optional — login accepts either username or email.
+   */
+  username?: string | null;
   role: 'admin' | 'family_manager' | 'household_member';
+  passwordHash?: string | null;
   accounts?:
     | {
         provider: string;
@@ -501,7 +506,9 @@ export interface UsersSelect<T extends boolean = true> {
   emailVerified?: T;
   name?: T;
   image?: T;
+  username?: T;
   role?: T;
+  passwordHash?: T;
   accounts?:
     | T
     | {

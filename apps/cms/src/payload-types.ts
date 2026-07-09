@@ -74,6 +74,11 @@ export interface Config {
     'recipe-components': RecipeComponent;
     ingredients: Ingredient;
     'ingredient-catalog': IngredientCatalog;
+    'meal-plans': MealPlan;
+    'meal-plan-entries': MealPlanEntry;
+    'meal-ratings': MealRating;
+    'member-avoidances': MemberAvoidance;
+    'kids-picks': KidsPick;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -88,6 +93,11 @@ export interface Config {
     'recipe-components': RecipeComponentsSelect<false> | RecipeComponentsSelect<true>;
     ingredients: IngredientsSelect<false> | IngredientsSelect<true>;
     'ingredient-catalog': IngredientCatalogSelect<false> | IngredientCatalogSelect<true>;
+    'meal-plans': MealPlansSelect<false> | MealPlansSelect<true>;
+    'meal-plan-entries': MealPlanEntriesSelect<false> | MealPlanEntriesSelect<true>;
+    'meal-ratings': MealRatingsSelect<false> | MealRatingsSelect<true>;
+    'member-avoidances': MemberAvoidancesSelect<false> | MemberAvoidancesSelect<true>;
+    'kids-picks': KidsPicksSelect<false> | KidsPicksSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -281,6 +291,88 @@ export interface IngredientCatalog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meal-plans".
+ */
+export interface MealPlan {
+  id: number;
+  /**
+   * ISO date, must be a Monday.
+   */
+  weekStart: string;
+  createdBy?: (string | null) | User;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meal-plan-entries".
+ */
+export interface MealPlanEntry {
+  id: number;
+  plan: number | MealPlan;
+  recipe: number | Recipe;
+  /**
+   * 0=Mon, 6=Sun
+   */
+  dayOfWeek: number;
+  mealSlot: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+  complexityOverride?: number | null;
+  gcalEventId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meal-ratings".
+ */
+export interface MealRating {
+  id: number;
+  recipe: number | Recipe;
+  rating: number;
+  /**
+   * "family" or a member name
+   */
+  ratedBy: string;
+  /**
+   * Populated when the rater is a specific linked member.
+   */
+  ratedByMember?: (number | null) | FamilyMember;
+  notes?: string | null;
+  cookedOn?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-avoidances".
+ */
+export interface MemberAvoidance {
+  id: number;
+  member: number | FamilyMember;
+  /**
+   * Substring matched against ingredient-catalog.nameNormalized
+   */
+  avoidanceValue: string;
+  reason?: string | null;
+  severity: 'dislike' | 'avoid';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "kids-picks".
+ */
+export interface KidsPick {
+  id: number;
+  recipe: number | Recipe;
+  member: number | FamilyMember;
+  weekStart: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -330,6 +422,26 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'ingredient-catalog';
         value: number | IngredientCatalog;
+      } | null)
+    | ({
+        relationTo: 'meal-plans';
+        value: number | MealPlan;
+      } | null)
+    | ({
+        relationTo: 'meal-plan-entries';
+        value: number | MealPlanEntry;
+      } | null)
+    | ({
+        relationTo: 'meal-ratings';
+        value: number | MealRating;
+      } | null)
+    | ({
+        relationTo: 'member-avoidances';
+        value: number | MemberAvoidance;
+      } | null)
+    | ({
+        relationTo: 'kids-picks';
+        value: number | KidsPick;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -481,6 +593,68 @@ export interface IngredientCatalogSelect<T extends boolean = true> {
   nameNormalized?: T;
   category?: T;
   isBuiltin?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meal-plans_select".
+ */
+export interface MealPlansSelect<T extends boolean = true> {
+  weekStart?: T;
+  createdBy?: T;
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meal-plan-entries_select".
+ */
+export interface MealPlanEntriesSelect<T extends boolean = true> {
+  plan?: T;
+  recipe?: T;
+  dayOfWeek?: T;
+  mealSlot?: T;
+  complexityOverride?: T;
+  gcalEventId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meal-ratings_select".
+ */
+export interface MealRatingsSelect<T extends boolean = true> {
+  recipe?: T;
+  rating?: T;
+  ratedBy?: T;
+  ratedByMember?: T;
+  notes?: T;
+  cookedOn?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-avoidances_select".
+ */
+export interface MemberAvoidancesSelect<T extends boolean = true> {
+  member?: T;
+  avoidanceValue?: T;
+  reason?: T;
+  severity?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "kids-picks_select".
+ */
+export interface KidsPicksSelect<T extends boolean = true> {
+  recipe?: T;
+  member?: T;
+  weekStart?: T;
   updatedAt?: T;
   createdAt?: T;
 }

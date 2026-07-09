@@ -107,8 +107,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'household-settings': HouseholdSetting;
+  };
+  globalsSelect: {
+    'household-settings': HouseholdSettingsSelect<false> | HouseholdSettingsSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
@@ -697,6 +701,41 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "household-settings".
+ */
+export interface HouseholdSetting {
+  id: number;
+  complexityWeekdayMax?: number | null;
+  complexityWeekendMax?: number | null;
+  /**
+   * e.g. { "vegetable_per_week": 5, "protein_per_week": 4, "grain_per_week": 5 }
+   */
+  nutritionGoals?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "household-settings_select".
+ */
+export interface HouseholdSettingsSelect<T extends boolean = true> {
+  complexityWeekdayMax?: T;
+  complexityWeekendMax?: T;
+  nutritionGoals?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

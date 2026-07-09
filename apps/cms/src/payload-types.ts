@@ -109,9 +109,11 @@ export interface Config {
   fallbackLocale: null;
   globals: {
     'household-settings': HouseholdSetting;
+    integrations: Integration;
   };
   globalsSelect: {
     'household-settings': HouseholdSettingsSelect<false> | HouseholdSettingsSelect<true>;
+    integrations: IntegrationsSelect<false> | IntegrationsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -708,6 +710,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface HouseholdSetting {
   id: number;
+  householdName?: string | null;
   complexityWeekdayMax?: number | null;
   complexityWeekendMax?: number | null;
   /**
@@ -722,6 +725,28 @@ export interface HouseholdSetting {
     | number
     | boolean
     | null;
+  gcalEnabled?: boolean | null;
+  gcalCalendarId?: string | null;
+  gcalMealTime?: string | null;
+  gcalPrepReminderMins?: number | null;
+  kidsModePinHash?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "integrations".
+ */
+export interface Integration {
+  id: number;
+  geminiApiKey?: string | null;
+  pexelsApiKey?: string | null;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpUser?: string | null;
+  smtpFrom?: string | null;
+  smtpSecure?: boolean | null;
+  smtpPassword?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -730,9 +755,32 @@ export interface HouseholdSetting {
  * via the `definition` "household-settings_select".
  */
 export interface HouseholdSettingsSelect<T extends boolean = true> {
+  householdName?: T;
   complexityWeekdayMax?: T;
   complexityWeekendMax?: T;
   nutritionGoals?: T;
+  gcalEnabled?: T;
+  gcalCalendarId?: T;
+  gcalMealTime?: T;
+  gcalPrepReminderMins?: T;
+  kidsModePinHash?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "integrations_select".
+ */
+export interface IntegrationsSelect<T extends boolean = true> {
+  geminiApiKey?: T;
+  pexelsApiKey?: T;
+  smtpHost?: T;
+  smtpPort?: T;
+  smtpUser?: T;
+  smtpFrom?: T;
+  smtpSecure?: T;
+  smtpPassword?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

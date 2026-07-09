@@ -36,9 +36,41 @@ export async function factoryResetDataOnly(payload: Payload): Promise<void> {
 export async function factoryResetFull(payload: Payload): Promise<void> {
   await wipeHouseholdData(payload)
   await payload.delete({ collection: 'users', where: {} })
-  // TODO (Phase 6): reset the household-settings / integrations Globals back
-  // to their defaults once those exist — for now this only wipes collection
-  // data, matching what's actually built so far.
+
+  // Payload does NOT re-apply each field's `defaultValue` on update when a
+  // field is simply omitted from the payload — omitted fields are left
+  // untouched (confirmed: an empty `data: {}` update is a no-op merge, not a
+  // reset). Every field has to be explicitly written back to its documented
+  // default, mirroring apps/server's DEFAULT_SETTINGS re-insert on reset.
+  await payload.updateGlobal({
+    slug: 'household-settings',
+    data: {
+      householdName: 'Our Family',
+      complexityWeekdayMax: 5,
+      complexityWeekendMax: 5,
+      nutritionGoals: null,
+      gcalEnabled: false,
+      gcalCalendarId: 'primary',
+      gcalMealTime: '18:30',
+      gcalPrepReminderMins: 30,
+      kidsModePinHash: null,
+    },
+    overrideAccess: true,
+  })
+  await payload.updateGlobal({
+    slug: 'integrations',
+    data: {
+      geminiApiKey: null,
+      pexelsApiKey: null,
+      smtpHost: null,
+      smtpPort: 587,
+      smtpUser: null,
+      smtpFrom: null,
+      smtpSecure: false,
+      smtpPassword: null,
+    },
+    overrideAccess: true,
+  })
 }
 
 export async function runFactoryReset(payload: Payload, mode: FactoryResetMode): Promise<void> {

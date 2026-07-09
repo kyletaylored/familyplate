@@ -21,8 +21,10 @@ import { MealRatings } from './collections/MealRatings'
 import { MemberAvoidances } from './collections/MemberAvoidances'
 import { KidsPicks } from './collections/KidsPicks'
 import { HouseholdSettings } from './globals/HouseholdSettings'
+import { Integrations } from './globals/Integrations'
 import { shoppingListEndpoint } from './endpoints/shoppingList'
 import { factoryResetEndpoint } from './endpoints/factoryReset'
+import { testEmailEndpoint } from './endpoints/testEmail'
 import { authConfig } from './auth.config'
 
 const filename = fileURLToPath(import.meta.url)
@@ -115,8 +117,8 @@ export default buildConfig({
     MemberAvoidances,
     KidsPicks,
   ],
-  globals: [HouseholdSettings],
-  endpoints: [shoppingListEndpoint, factoryResetEndpoint],
+  globals: [HouseholdSettings, Integrations],
+  endpoints: [shoppingListEndpoint, factoryResetEndpoint, testEmailEndpoint],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

@@ -1,3 +1,14 @@
+# ARCHIVED — Payload CMS rewrite (parked, not active)
+
+This was an in-progress ground-up rewrite of FamilyPlate's server on Payload CMS, explored as an
+alternative to hand-rolling API/auth/CRUD standards in `apps/server`. Phases 1-8 (scaffold, auth,
+core collections + RBAC, planning collections, business logic, settings/integrations, web UI, partial
+mobile client) were built out, but the Payload admin UI itself proved too complex/content-heavy for
+this project's actual needs, so the rewrite was shelved in favor of continuing to simplify the
+existing `apps/server` instead. Moved out of `apps/` (and out of the pnpm workspace / turbo pipeline)
+so it's excluded from `pnpm dev`/`pnpm build`/CI, but left otherwise intact in case it's worth
+revisiting later.
+
 # Payload Cloudflare Template
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/payloadcms/payload/tree/3.x/templates/with-cloudflare-d1)

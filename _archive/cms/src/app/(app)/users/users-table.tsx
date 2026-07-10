@@ -48,7 +48,7 @@ export function UsersTable({ users, currentUserId }: { users: UserRow[]; current
     await fetch('/api/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, username, email, passwordHash: password, role }),
+      body: JSON.stringify({ name, username, email, password, role }),
     })
     setSaving(false)
     setAdding(false)

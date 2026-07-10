@@ -1,7 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
-import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
 import { getPayloadSession } from "payload-authjs";
 
 // Two distinct Google OAuth flows share one Cloud OAuth client but request
@@ -14,51 +12,19 @@ import { getPayloadSession } from "payload-authjs";
 //  - "google-calendar": links a Google account (with Calendar scope + a
 //    refresh token) onto whichever user is already signed in, without
 //    switching who's signed in.
+//
+// Standard username/password login is handled entirely by Payload's own
+// native local strategy (see collections/Users.ts + payload.config.ts's
+// enableLocalStrategy) — NextAuth here is exclusively for these two Google
+// flows, not a general auth system.
 export const authConfig: NextAuthConfig = {
+  // One Payload secret for everything, rather than a separate AUTH_SECRET —
+  // reduces required env vars for local/homelab setup.
+  secret: process.env.PAYLOAD_SECRET,
   pages: {
     error: "/login",
   },
   providers: [
-    // Payload's own local strategy is disabled (see payload.config.ts), so
-    // this is the replacement — same bcrypt-hashed passwordHash field as
-    // the old app's username/password login, just fronted by NextAuth
-    // instead of a hand-rolled JWT/cookie flow.
-    Credentials({
-      id: "credentials",
-      name: "Username and password",
-      credentials: {
-        identifier: { label: "Username or email", type: "text" },
-        password: { label: "Password", type: "password" },
-      },
-      async authorize(credentials) {
-        const identifier = credentials?.identifier as string | undefined;
-        const password = credentials?.password as string | undefined;
-        if (!identifier || !password) return null;
-
-        // Dynamic import to avoid a circular dependency — payload.config.ts
-        // imports authConfig (this file), so this file can't import
-        // payload.config.ts (or a getPayload() call using it) at module
-        // top-level; only lazily, inside the callback.
-        const { getPayload } = await import("payload");
-        const payloadConfig = (await import("@payload-config")).default;
-        const payload = await getPayload({ config: payloadConfig });
-
-        const { docs } = await payload.find({
-          collection: "users",
-          where: {
-            or: [{ email: { equals: identifier } }, { username: { equals: identifier } }],
-          },
-          overrideAccess: true,
-        });
-        const user = docs[0];
-        if (!user?.passwordHash) return null;
-
-        const valid = await bcrypt.compare(password, user.passwordHash);
-        if (!valid) return null;
-
-        return { id: user.id };
-      },
-    }),
     Google({
       id: "google-login",
       name: "Google",
@@ -83,8 +49,6 @@ export const authConfig: NextAuthConfig = {
   callbacks: {
     async signIn({ user, account }) {
       if (!account) return false;
-
-      if (account.provider === "credentials") return true;
 
       if (account.provider === "google-calendar") {
         // Attach the refresh token to whoever is ALREADY signed in — this

@@ -25,7 +25,6 @@ import { Integrations } from './globals/Integrations'
 import { shoppingListEndpoint } from './endpoints/shoppingList'
 import { factoryResetEndpoint } from './endpoints/factoryReset'
 import { testEmailEndpoint } from './endpoints/testEmail'
-import { mobileLoginEndpoint } from './endpoints/mobileLogin'
 import { authConfig } from './auth.config'
 
 const filename = fileURLToPath(import.meta.url)
@@ -89,6 +88,14 @@ async function buildDbAndPlugins() {
     // No storage plugin — Payload's default local-disk upload handling
     // already matches this project's existing "write next to the SQLite
     // file" convention (see the current apps/server's lib/images/uploads.ts).
+    //
+    // push (default true) is what creates tables on a fresh/empty dev
+    // database, not just reconciles drift — don't disable it globally. It
+    // can get stuck needing an interactive prompt when a schema-changing
+    // edit is ambiguous against EXISTING incompatible data (hit once during
+    // this project's auth rewrite); the fix for that is a one-time manual
+    // schema reconciliation (or wiping the dev DB and letting push recreate
+    // it), not turning push off.
     db: sqliteAdapter({ client: { url: `file:${path.resolve(databasePath)}` } }),
     plugins: [] as Plugin[],
     logger: undefined as any,
@@ -119,7 +126,7 @@ export default buildConfig({
     KidsPicks,
   ],
   globals: [HouseholdSettings, Integrations],
-  endpoints: [shoppingListEndpoint, factoryResetEndpoint, testEmailEndpoint, mobileLoginEndpoint],
+  endpoints: [shoppingListEndpoint, factoryResetEndpoint, testEmailEndpoint],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
@@ -131,10 +138,20 @@ export default buildConfig({
     ...plugins,
     authjsPlugin({
       authjsConfig: authConfig,
-      // Payload's own local-strategy login stays off — NextAuth (via this
-      // plugin) is the only way in, matching the "no homegrown session
-      // system" goal of this rewrite.
-      enableLocalStrategy: false,
+      // Payload's own native local strategy (email/username + password)
+      // stays ON — it's the primary login path for local/homelab use (gives
+      // us the built-in "create first user" bootstrap UI and a real
+      // password login on /admin). NextAuth/payload-authjs is layered
+      // alongside it purely for Google OAuth (sign-in + calendar linking),
+      // not as a replacement.
+      enableLocalStrategy: true,
+      // The plugin auto-adds a sign-in button on /admin's login screen for
+      // every OAuth/OIDC provider in authConfig.providers, with no
+      // per-provider filter — that's what produced the "Sign in with Google
+      // Calendar" button (calendar linking was never meant to be a login
+      // option). Suppress it entirely; /admin uses Payload's native
+      // email/username + password form instead.
+      components: { SignInButton: false },
     }),
   ],
 })

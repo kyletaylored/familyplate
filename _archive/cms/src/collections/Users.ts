@@ -1,21 +1,23 @@
 import type { CollectionConfig } from 'payload'
-import bcrypt from 'bcryptjs'
 import { ROLES } from '@familyplate/shared'
 import { requireRole } from '../access/roles'
-import { mobileAuthStrategy } from '../access/mobileAuthStrategy'
 
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
     useAsTitle: 'email',
   },
-  // payload-authjs's plugin (see payload.config.ts) reads this `auth` object
-  // if it's already one (rather than the boolean `true` shorthand) and
-  // merges its own Auth.js strategy into `strategies` alongside whatever's
-  // here — this is what lets the web (Auth.js session) and mobile (JWT
-  // Bearer) login paths coexist without one disabling the other.
+  // Payload's own native local strategy (email/username + password) is the
+  // real session mechanism for /admin, the web app's own /login page, and
+  // the mobile app's Bearer-token requests. payload-authjs (see
+  // payload.config.ts) merges its own Auth.js strategy into this same
+  // `strategies` array, so Google OAuth keeps working alongside standard
+  // login rather than replacing it.
   auth: {
-    strategies: [mobileAuthStrategy],
+    loginWithUsername: {
+      allowEmailLogin: true,
+      requireUsername: false,
+    },
   },
   access: {
     read: ({ req }) => Boolean(req.user),
@@ -57,19 +59,13 @@ export const Users: CollectionConfig = {
     ],
   },
   fields: [
-    // Email added by default
+    // email, username, and password fields are auto-injected by Payload's
+    // native local strategy (`loginWithUsername` above) — declaring them
+    // here would conflict with that auto-generation.
     {
       name: 'name',
       type: 'text',
       required: true,
-    },
-    {
-      name: 'username',
-      type: 'text',
-      unique: true,
-      admin: {
-        description: 'Optional — login accepts either username or email.',
-      },
     },
     {
       name: 'role',
@@ -81,27 +77,6 @@ export const Users: CollectionConfig = {
       // more granular than the old app's route-level requireRole() checks.
       access: {
         update: ({ req }) => req.user?.role === 'admin',
-      },
-    },
-    // Payload's own local strategy is disabled (see payload.config.ts —
-    // NextAuth/payload-authjs is the only session mechanism), so it no
-    // longer manages a password field. This is a separate, hand-rolled
-    // credential used by auth.config.ts's Credentials provider, bcrypt-
-    // hashed the same way the old app's lib/auth/password.ts did.
-    {
-      name: 'passwordHash',
-      type: 'text',
-      access: {
-        read: () => false,
-      },
-      hooks: {
-        beforeChange: [
-          async ({ value }) => {
-            if (!value || typeof value !== 'string') return value
-            if (value.startsWith('$2')) return value // already hashed
-            return bcrypt.hash(value, 12)
-          },
-        ],
       },
     },
   ],

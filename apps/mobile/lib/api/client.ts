@@ -2,10 +2,11 @@ import * as SecureStore from "expo-secure-store";
 
 export const SECURE_STORE_KEYS = {
   SERVER_URL: "SERVER_URL",
-  // Single long-lived Bearer token from apps/cms's POST /api/mobile-login —
-  // replaces the old app's separate access/refresh token pair. The new
-  // backend (Payload CMS) has no refresh-token endpoint; a 401 just means
-  // "log in again," same as any expired-token API.
+  // Single long-lived Bearer token from apps/cms's native
+  // POST /api/users/login (Payload's own local auth strategy) — replaces
+  // the old app's separate access/refresh token pair. The new backend
+  // (Payload CMS) has no refresh-token endpoint; a 401 just means "log in
+  // again," same as any expired-token API.
   TOKEN: "TOKEN",
 } as const;
 
@@ -132,20 +133,25 @@ export async function loginToServer(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${baseUrl}/api/mobile-login`, {
+    // Payload's native login accepts either field per loginWithUsername's
+    // allowEmailLogin config — sending both lets the same form field work
+    // whether the household member typed their username or their email.
+    const res = await fetch(`${baseUrl}/api/users/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, email: username, password }),
       signal: controller.signal,
     });
     if (res.status === 401) return { success: false, error: "invalid_credentials" };
     if (!res.ok) return { success: false, error: "unreachable" };
 
-    const json: { data?: { token: string } } = await res.json();
-    if (!json.data?.token) return { success: false, error: "invalid_credentials" };
+    // Payload's native login response is flat: {message, user, token, exp} —
+    // not wrapped in a {data} envelope like the old app's endpoints.
+    const json: { token?: string } = await res.json();
+    if (!json.token) return { success: false, error: "invalid_credentials" };
 
     await SecureStore.setItemAsync(SECURE_STORE_KEYS.SERVER_URL, baseUrl);
-    await SecureStore.setItemAsync(SECURE_STORE_KEYS.TOKEN, json.data.token);
+    await SecureStore.setItemAsync(SECURE_STORE_KEYS.TOKEN, json.token);
     return { success: true };
   } catch {
     return { success: false, error: "unreachable" };

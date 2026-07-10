@@ -1,11 +1,19 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 
 function getEncryptionKey(): Buffer {
   const hex = process.env.ENCRYPTION_KEY
-  if (!hex) throw new Error('ENCRYPTION_KEY is not set')
-  const key = Buffer.from(hex, 'hex')
-  if (key.length !== 32) throw new Error('ENCRYPTION_KEY must be 32 bytes hex-encoded')
-  return key
+  if (hex) {
+    const key = Buffer.from(hex, 'hex')
+    if (key.length !== 32) throw new Error('ENCRYPTION_KEY must be 32 bytes hex-encoded')
+    return key
+  }
+
+  // ENCRYPTION_KEY is optional — fall back to a key derived from
+  // PAYLOAD_SECRET so a fresh local/homelab setup only needs to generate one
+  // secret, not three.
+  const payloadSecret = process.env.PAYLOAD_SECRET
+  if (!payloadSecret) throw new Error('PAYLOAD_SECRET is not set')
+  return createHash('sha256').update(payloadSecret).digest()
 }
 
 // AES-256-GCM at-rest encryption for user-supplied secrets (third-party API

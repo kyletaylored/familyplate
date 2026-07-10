@@ -1,8 +1,7 @@
-// One-time bootstrap: apps/cms has no setup wizard (unlike the old
-// apps/server) since Payload's own "create first admin" UI only works with
-// its local password strategy, which this app disables in favor of
-// NextAuth (see payload.config.ts). Run this once against a fresh
-// database to create the first admin login.
+// Non-interactive alternative to Payload's own "create first user" bootstrap
+// UI on /admin (which now works out of the box — see payload.config.ts's
+// enableLocalStrategy). Useful for scripted/headless setup; not required
+// for normal local/homelab use.
 //
 // Usage: pnpm create-admin -- --name "Your Name" --username admin --email you@example.com --password "at least 8 chars"
 import 'dotenv/config'
@@ -34,7 +33,7 @@ async function main() {
   const payload = await getPayload({ config })
   const user = await payload.create({
     collection: 'users',
-    data: { name, username, email, role: 'admin', passwordHash: password },
+    data: { name, username, email, role: 'admin', password },
     overrideAccess: true,
   })
   console.log(`Created admin user "${user.username}" (id: ${user.id}). You can now log in at /login.`)

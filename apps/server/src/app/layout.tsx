@@ -6,7 +6,7 @@ import { getSetting } from "@/lib/db/settings";
 import { SETTING_KEYS } from "@/lib/db/schema";
 
 export const metadata: Metadata = {
-  title: "FamilyPlate",
+  title: "Home CMS",
   description: "Self-hosted family meal planning",
 };
 

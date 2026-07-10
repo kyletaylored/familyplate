@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { GeminiKeyRequestSchema } from "@familyplate/shared";
+import { GeminiKeyRequestSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { requireRole } from "@/lib/auth/rbac";
 import { storeGeminiKey, validateGeminiKey, clearGeminiKey } from "@/lib/ai/gemini";

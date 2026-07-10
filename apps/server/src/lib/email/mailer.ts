@@ -35,9 +35,9 @@ export function buildPasswordResetEmail(
   resetUrl: string,
 ): { subject: string; html: string; text: string } {
   const subject = `Reset your ${householdName} password`;
-  const text = `Someone requested a password reset for your FamilyPlate account (${householdName}).\n\nReset your password: ${resetUrl}\n\nThis link expires in 1 hour. If you didn't request this, you can ignore this email.`;
+  const text = `Someone requested a password reset for your Home CMS account (${householdName}).\n\nReset your password: ${resetUrl}\n\nThis link expires in 1 hour. If you didn't request this, you can ignore this email.`;
   const html = `
-    <p>Someone requested a password reset for your FamilyPlate account (<strong>${householdName}</strong>).</p>
+    <p>Someone requested a password reset for your Home CMS account (<strong>${householdName}</strong>).</p>
     <p><a href="${resetUrl}">Reset your password</a></p>
     <p>This link expires in 1 hour. If you didn't request this, you can ignore this email.</p>
   `;

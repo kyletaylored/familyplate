@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CUISINES } from "@familyplate/shared";
+import { CUISINES } from "@home-cms/shared";
 import { RecipeCard } from "@/components/recipe-card";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";

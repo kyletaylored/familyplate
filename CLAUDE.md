@@ -1,12 +1,18 @@
-# FamilyPlate — Claude Code Context
+# Home CMS — Claude Code Context
 
 ## What this project is
 
-Self-hosted family meal planning platform — increasingly, think of it as a **family-focused CMS**:
+An open-source, self-hosted alternative to family hub/display products like Skylight Calendar,
+Cozyla, and Hearth — the same "shared household screen + companion app" experience, but running on
+hardware you own instead of a subscription cloud service. Think of it as a **family-focused CMS**:
 the durable value is the household's structured, relational data (who's in the family, what they
 can/can't eat, who created what, who's assigned to what, who's allowed to do what), and every
-feature (meal planning today; chores, budgeting, etc. tomorrow) is a view/workflow layered on top of
-that shared data model. Monorepo with four apps:
+feature — meal planning today; calendar, chores, budgeting, and a shared-display view tomorrow — is
+a view/workflow layered on top of that shared data model. User experience and design are a
+first-class concern here, not an afterthought bolted onto the data layer: the products this competes
+with (see `apps/site/src/content/docs/reference/prd.md`'s framing, and e.g.
+https://hearthdisplay.com/pages/features, https://myskylight.com/calendar for reference points) win
+on polish and at-a-glance clarity, not feature count. Monorepo with four apps:
 
 - `apps/server` — Next.js 16 (React 19), SQLite/Drizzle, shadcn/ui, Tailwind 4, REST API
 - `apps/mobile` — Expo SDK 51 React Native, NativeWind v4, React 18 — intentionally NOT on the
@@ -37,7 +43,7 @@ let schema design fall out of the UI as an afterthought:
 ## Non-negotiable rules
 
 1. Never deviate from the locked tech stack in the PRD
-2. Always import types and constants from `@familyplate/shared`
+2. Always import types and constants from `@home-cms/shared`
 3. All API responses use the `{ data, error }` envelope from `lib/api/response.ts`
 4. All user input validated with Zod before touching the database
 5. API keys and tokens NEVER logged, never included in API responses

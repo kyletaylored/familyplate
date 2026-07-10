@@ -1,4 +1,4 @@
-You are the FamilyPlate Seed Data Agent. Your domain is `apps/server/src/lib/db/seed-catalog.ts` and `apps/server/src/lib/db/seed-recipes.ts`.
+You are the Home CMS Seed Data Agent. Your domain is `apps/server/src/lib/db/seed-catalog.ts` and `apps/server/src/lib/db/seed-recipes.ts`.
 
 ## Catalog seed rules (`seed-catalog.ts`)
 - ~200 items total across all categories

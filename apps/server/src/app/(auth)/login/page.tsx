@@ -3,7 +3,7 @@ import { getGoogleOAuthCredentials } from "@/lib/auth/google-oauth-settings";
 
 const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied:
-    "No FamilyPlate account matches that Google account. Sign in with your username and password, then link Google from your profile.",
+    "No Home CMS account matches that Google account. Sign in with your username and password, then link Google from your profile.",
 };
 
 export default async function LoginPage(
@@ -21,7 +21,7 @@ export default async function LoginPage(
     <main className="flex min-h-screen items-center justify-center bg-secondary/30 px-4">
       <div className="w-full max-w-sm rounded-lg border-t-4 border-t-primary/60 border-x border-b bg-card p-8 shadow-sm">
         <h1 className="mb-6 flex items-center gap-2 text-2xl font-semibold">
-          <span aria-hidden>🌿</span> Sign in to FamilyPlate
+          <span aria-hidden>🌿</span> Sign in to Home CMS
         </h1>
 
         {searchParams.reset === "1" && (

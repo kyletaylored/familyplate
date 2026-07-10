@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { FOOD_GROUPS } from "@familyplate/shared";
-import type { MealPlanEntry } from "@familyplate/shared";
+import { FOOD_GROUPS } from "@home-cms/shared";
+import type { MealPlanEntry } from "@home-cms/shared";
 
 interface NutritionGoals {
   vegetable_per_week?: number;

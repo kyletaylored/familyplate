@@ -1,6 +1,6 @@
 # apps/mobile
 
-Expo React Native app (SDK 51, Expo Router v3). Connects to a self-hosted FamilyPlate server by URL + credentials.
+Expo React Native app (SDK 51, Expo Router v3). Connects to a self-hosted Home CMS server by URL + credentials.
 
 ## Structure
 
@@ -22,5 +22,5 @@ instead of chasing exact Gluestack version pins.
 
 - Never call `fetch` directly from a screen — always go through `apiClient`
 - Kids mode (`app/kids/**`) is a fully isolated navigator — no route may reach `(tabs)/settings`
-- Import all shared types/constants/schemas from `@familyplate/shared`, never redefine them locally
+- Import all shared types/constants/schemas from `@home-cms/shared`, never redefine them locally
 - All interactive components need `accessibilityLabel`/`accessibilityRole`; kids mode touch targets are minimum 56dp

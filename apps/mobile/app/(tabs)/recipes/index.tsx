@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { View, Text, TextInput, Pressable, Switch } from "react-native";
-import { CUISINES } from "@familyplate/shared";
+import { CUISINES } from "@home-cms/shared";
 import { RecipeCard } from "@/components/recipe-card";
 import { apiClient, ApiList } from "@/lib/api/client";
 import { cacheRecipes, getCachedRecipes } from "@/lib/cache/local-cache";
 
 // Payload's recipe shape — see the note in (tabs)/settings/index.tsx about
-// why this isn't imported from @familyplate/shared for now.
+// why this isn't imported from @home-cms/shared for now.
 interface Recipe {
   id: number;
   name: string;
@@ -42,7 +42,7 @@ export default function RecipesScreen() {
       await cacheRecipes(res.items as never);
     } catch {
       // The offline cache (lib/cache/local-cache.ts) still stores the old
-      // @familyplate/shared Recipe shape — reconciling the cache layer with
+      // @home-cms/shared Recipe shape — reconciling the cache layer with
       // the new backend's shape is follow-up work, not done here.
       setRecipes((await getCachedRecipes()) as never);
     }
@@ -88,7 +88,7 @@ export default function RecipesScreen() {
         contentContainerStyle={{ padding: 12 }}
         renderItem={({ item }) => (
           <View className="mb-2">
-            {/* TODO: RecipeCard's prop type is still @familyplate/shared's
+            {/* TODO: RecipeCard's prop type is still @home-cms/shared's
                 Recipe (string id, avgRating/avoidanceFlags computed
                 server-side) — this backend doesn't compute those on the
                 list endpoint yet. Cast is a stopgap; reconciling the shared

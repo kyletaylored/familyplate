@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ShoppingList, ShoppingItem } from "@familyplate/shared";
+import type { ShoppingList, ShoppingItem } from "@home-cms/shared";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 

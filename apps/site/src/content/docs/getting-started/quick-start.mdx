@@ -1,33 +1,33 @@
 ---
 title: Quick Start
-description: Get FamilyPlate running in five steps.
+description: Get Home CMS running in five steps.
 ---
 
-This is the fastest path from zero to a running FamilyPlate server. It assumes Docker and Docker
+This is the fastest path from zero to a running Home CMS server. It assumes Docker and Docker
 Compose are already installed — see [Requirements](/getting-started/requirements/) if not.
 
 ## 1. Copy docker-compose.yml
 
-Create a new directory for FamilyPlate and save this as `docker-compose.yml`:
+Create a new directory for Home CMS and save this as `docker-compose.yml`:
 
 ```yaml
 services:
-  familyplate:
-    image: familyplate/server:latest
-    container_name: familyplate
+  home-cms:
+    image: home-cms/server:latest
+    container_name: home-cms
     ports:
       - "3000:3000"
     volumes:
-      - familyplate_data:/app/data
+      - home_cms_data:/app/data
     environment:
-      DATABASE_PATH: /app/data/familyplate.db
+      DATABASE_PATH: /app/data/home-cms.db
       JWT_SECRET: ${JWT_SECRET}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
     restart: unless-stopped
 volumes:
-  familyplate_data:
+  home_cms_data:
 ```
 
 ## 2. Create a .env file

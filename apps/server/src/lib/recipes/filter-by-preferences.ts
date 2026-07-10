@@ -6,7 +6,7 @@ import {
   memberAvoidances,
   familyMembers,
 } from "@/lib/db/schema";
-import type { AvoidanceFlag } from "@familyplate/shared";
+import type { AvoidanceFlag } from "@home-cms/shared";
 
 export async function getAvoidanceFlags(recipeId: string): Promise<AvoidanceFlag[]> {
   const recipeIngredients = await db

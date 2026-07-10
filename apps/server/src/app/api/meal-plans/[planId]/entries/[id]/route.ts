@@ -1,6 +1,6 @@
 import { type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
-import { UpdateEntrySchema } from "@familyplate/shared";
+import { UpdateEntrySchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { db } from "@/lib/db/client";
 import { mealPlanEntries } from "@/lib/db/schema";

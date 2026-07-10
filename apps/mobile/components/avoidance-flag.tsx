@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { View, Text } from "react-native";
-import type { AvoidanceFlag } from "@familyplate/shared";
+import type { AvoidanceFlag } from "@home-cms/shared";
 
 function AvoidanceFlagListBase({ flags }: { flags: AvoidanceFlag[] }) {
   if (flags.length === 0) return null;

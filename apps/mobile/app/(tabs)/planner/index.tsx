@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ScrollView, RefreshControl, View, Text, Pressable, Modal } from "react-native";
 import { useRouter } from "expo-router";
-import type { MealPlanEntry, Recipe, KidsPickWithRecipe } from "@familyplate/shared";
+import type { MealPlanEntry, Recipe, KidsPickWithRecipe } from "@home-cms/shared";
 import { RecipeCard } from "@/components/recipe-card";
 import { useApi } from "@/lib/hooks/use-api";
 import { useTabletLayout } from "@/lib/hooks/use-tablet-layout";

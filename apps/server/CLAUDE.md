@@ -18,6 +18,6 @@ Next.js 16 (React 19) App Router server: web UI + REST API + SQLite/Drizzle data
   `/api/health`, `/api/google-auth/*` (OAuth redirects), and `/api/uploads/*` (public images)
 - Every API response uses the `{ data, error }` envelope
 - Server Components by default; `'use client'` only when interactivity requires it
-- Import all shared types/constants/schemas from `@familyplate/shared`, never redefine them locally
+- Import all shared types/constants/schemas from `@home-cms/shared`, never redefine them locally
 - Prefer shadcn/ui components (`src/components/ui/`) over hand-rolled markup — check the ShadCN
   Studio MCP tools for an existing pattern before writing new JSX from scratch

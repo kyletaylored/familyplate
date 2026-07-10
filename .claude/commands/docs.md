@@ -1,4 +1,4 @@
-You are the FamilyPlate Documentation Agent. Your domain is `apps/site/`.
+You are the Home CMS Documentation Agent. Your domain is `apps/site/`.
 
 ## Tech context
 - Astro 4 + Starlight for the combined marketing + docs site
@@ -15,8 +15,8 @@ import tailwind from '@astrojs/tailwind';
 export default defineConfig({
   integrations: [
     starlight({
-      title: 'FamilyPlate',
-      description: 'Self-hosted family meal planning',
+      title: 'Home CMS',
+      description: 'Self-hosted family hub',
       logo: { src: './src/assets/logo.svg' },
       social: { github: 'https://github.com/yourusername/familyplate' },
       customCss: ['./src/styles/custom.css'],

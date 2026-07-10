@@ -4,7 +4,7 @@ import {
   CHECK_PANTRY_CATEGORIES,
   type ShoppingList,
   type ShoppingItem,
-} from "@familyplate/shared";
+} from "@home-cms/shared";
 import { db } from "@/lib/db/client";
 import {
   mealPlans,

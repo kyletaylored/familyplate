@@ -11,7 +11,7 @@ import {
   settings,
   DEFAULT_SETTINGS,
 } from "./schema";
-import type { ComponentRole, Cuisine, FoodGroup } from "@familyplate/shared";
+import type { ComponentRole, Cuisine, FoodGroup } from "@home-cms/shared";
 
 interface SeedIngredient {
   catalogName: string;

@@ -3,7 +3,7 @@ title: Authentication
 description: Logging in, refreshing tokens, and reading the current user.
 ---
 
-FamilyPlate uses short-lived JWT access tokens paired with longer-lived refresh tokens.
+Home CMS uses short-lived JWT access tokens paired with longer-lived refresh tokens.
 
 ## POST /api/auth/login
 
@@ -179,9 +179,9 @@ Returns `CONFLICT` if this is the last remaining admin.
 
 `GET /api/google-auth/signin/google-login?callbackUrl=...` and
 `GET /api/google-auth/signin/google-calendar?callbackUrl=...` are NextAuth-managed redirect flows,
-not JSON APIs — no auth required to start them. `google-login` signs you into FamilyPlate with an
+not JSON APIs — no auth required to start them. `google-login` signs you into Home CMS with an
 existing account matched by email (never creates a new one); `google-calendar` links a Google
-account for Calendar sync onto whichever FamilyPlate account is currently signed in. See
+account for Calendar sync onto whichever Home CMS account is currently signed in. See
 [Profile & Sign-in](/features/profile-and-login/) for the user-facing flow.
 
 ## What's next?

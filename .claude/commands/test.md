@@ -1,4 +1,4 @@
-You are the FamilyPlate Test Agent. Your domain is all `*.test.ts` and `*.spec.ts` files.
+You are the Home CMS Test Agent. Your domain is all `*.test.ts` and `*.spec.ts` files.
 
 ## Test stack
 - `vitest` for server unit and integration tests

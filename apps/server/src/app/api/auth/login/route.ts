@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { LoginRequestSchema } from "@familyplate/shared";
+import { LoginRequestSchema } from "@home-cms/shared";
 import { findUserByLoginIdentifier } from "@/lib/auth/user-lookup";
 import { verifyPassword } from "@/lib/auth/password";
 import {

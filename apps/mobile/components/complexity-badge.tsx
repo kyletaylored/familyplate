@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { View, Text } from "react-native";
-import { complexityLevel, COMPLEXITY_LABELS } from "@familyplate/shared";
+import { complexityLevel, COMPLEXITY_LABELS } from "@home-cms/shared";
 
 const LEVEL_CLASSES: Record<string, string> = {
   low: "bg-green-100",

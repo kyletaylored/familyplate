@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { and, eq, gte, lte, like, sql } from "drizzle-orm";
 import { z } from "zod";
-import { CreateRecipeSchema } from "@familyplate/shared";
+import { CreateRecipeSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { requireRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";

@@ -18,14 +18,14 @@ export async function POST(request: NextRequest) {
     return err(ErrorCodes.VALIDATION_ERROR, "Set an email on your profile first", 400);
   }
 
-  const householdName = (await getSetting(SETTING_KEYS.HOUSEHOLD_NAME)) ?? "FamilyPlate";
+  const householdName = (await getSetting(SETTING_KEYS.HOUSEHOLD_NAME)) ?? "Home CMS";
 
   try {
     await sendEmail({
       to: user.email,
       subject: `${householdName} — test email`,
-      html: `<p>This is a test email from your ${householdName} FamilyPlate instance. SMTP is working.</p>`,
-      text: `This is a test email from your ${householdName} FamilyPlate instance. SMTP is working.`,
+      html: `<p>This is a test email from your ${householdName} Home CMS instance. SMTP is working.</p>`,
+      text: `This is a test email from your ${householdName} Home CMS instance. SMTP is working.`,
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Failed to send test email";

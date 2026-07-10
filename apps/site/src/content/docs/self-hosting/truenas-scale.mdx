@@ -1,6 +1,6 @@
 ---
 title: TrueNAS SCALE
-description: Running FamilyPlate on TrueNAS SCALE via the Apps UI or a custom compose stack.
+description: Running Home CMS on TrueNAS SCALE via the Apps UI or a custom compose stack.
 ---
 
 ## Prerequisites
@@ -14,19 +14,19 @@ Network → Interfaces in the TrueNAS UI shows your system's IP address (e.g. `1
 
 ## Create a dataset for app data
 
-Datasets → your pool → Add Dataset, name it `familyplate`. This becomes the persistent home for
+Datasets → your pool → Add Dataset, name it `home-cms`. This becomes the persistent home for
 the SQLite database.
 
 ## Deploy with Custom App
 
 Apps → Discover Apps → **Custom App**, then configure:
 
-- Application Name: `familyplate`
-- Image Repository: `familyplate/server`, Tag: `latest`
+- Application Name: `home-cms`
+- Image Repository: `home-cms/server`, Tag: `latest`
 - Container Port: `3000`, Node Port: `3000` (or any free port)
-- Storage: mount your `familyplate` dataset to `/app/data` inside the container
+- Storage: mount your `home-cms` dataset to `/app/data` inside the container
 - Environment Variables:
-  - `DATABASE_PATH=/app/data/familyplate.db`
+  - `DATABASE_PATH=/app/data/home-cms.db`
   - `JWT_SECRET=<openssl rand -hex 32>`
   - `NEXTAUTH_SECRET=<openssl rand -hex 32>`
   - `ENCRYPTION_KEY=<openssl rand -hex 32>`
@@ -38,19 +38,19 @@ Click **Install**.
 If you prefer the command line, TrueNAS SCALE ships with Docker under the hood:
 
 ```bash
-mkdir -p /mnt/<pool>/familyplate/data
-cd /mnt/<pool>/familyplate
+mkdir -p /mnt/<pool>/home-cms/data
+cd /mnt/<pool>/home-cms
 cat > docker-compose.yml <<'EOF'
 services:
-  familyplate:
-    image: familyplate/server:latest
-    container_name: familyplate
+  home-cms:
+    image: home-cms/server:latest
+    container_name: home-cms
     ports:
       - "3000:3000"
     volumes:
       - ./data:/app/data
     environment:
-      DATABASE_PATH: /app/data/familyplate.db
+      DATABASE_PATH: /app/data/home-cms.db
       JWT_SECRET: your-generated-secret-here
       NEXTAUTH_SECRET: your-generated-secret-here
       ENCRYPTION_KEY: your-generated-hex-key-here

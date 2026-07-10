@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { ScrollView, View, Text, TextInput, Pressable, Switch } from "react-native";
 import { useRouter } from "expo-router";
-import { CUISINES } from "@familyplate/shared";
-import type { CatalogItem } from "@familyplate/shared";
+import { CUISINES } from "@home-cms/shared";
+import type { CatalogItem } from "@home-cms/shared";
 import { apiClient } from "@/lib/api/client";
 
 interface IngredientRow {

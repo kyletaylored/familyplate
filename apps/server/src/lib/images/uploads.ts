@@ -4,8 +4,8 @@ import { dirname, join, resolve, sep } from "node:path";
 // User-generated image uploads (recipe photos, profile avatars) live next to
 // the SQLite file (same DATABASE_PATH-relative directory the Docker volume
 // already mounts), so they persist the same way the database does — see
-// docker-compose.yml's `familyplate_data` volume.
-const databasePath = process.env.DATABASE_PATH ?? "./data/familyplate.db";
+// docker-compose.yml's `home_cms_data` volume.
+const databasePath = process.env.DATABASE_PATH ?? "./data/home-cms.db";
 const UPLOADS_ROOT = resolve(join(dirname(databasePath), "uploads"));
 export const UPLOADS_DIR = join(UPLOADS_ROOT, "recipes");
 export const AVATAR_UPLOADS_DIR = join(UPLOADS_ROOT, "avatars");

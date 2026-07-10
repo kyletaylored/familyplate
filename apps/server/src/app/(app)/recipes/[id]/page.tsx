@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { Clock, ChefHat, Users, Star } from "lucide-react";
-import { NEED_TO_BUY_CATEGORIES } from "@familyplate/shared";
+import { NEED_TO_BUY_CATEGORIES } from "@home-cms/shared";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import {

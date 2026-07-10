@@ -16,7 +16,7 @@ export async function startOtel(): Promise<void> {
   const { resourceFromAttributes } = await import("@opentelemetry/resources");
   const { ATTR_SERVICE_NAME } = await import("@opentelemetry/semantic-conventions");
 
-  const serviceName = process.env.OTEL_SERVICE_NAME ?? "familyplate-server";
+  const serviceName = process.env.OTEL_SERVICE_NAME ?? "home-cms-server";
 
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: serviceName }),

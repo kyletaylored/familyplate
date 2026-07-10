@@ -1,6 +1,6 @@
 ---
 title: Synology NAS
-description: Running FamilyPlate on Synology DSM via Container Manager.
+description: Running Home CMS on Synology DSM via Container Manager.
 ---
 
 ## Prerequisites
@@ -20,25 +20,25 @@ SSH into your NAS and create a folder under your chosen shared folder (commonly 
 
 ```bash
 ssh admin@192.168.1.50
-mkdir -p /volume1/docker/familyplate
-cd /volume1/docker/familyplate
+mkdir -p /volume1/docker/home-cms
+cd /volume1/docker/home-cms
 ```
 
 ## Create docker-compose.yml
 
-Paste the following into `/volume1/docker/familyplate/docker-compose.yml`:
+Paste the following into `/volume1/docker/home-cms/docker-compose.yml`:
 
 ```yaml
 services:
-  familyplate:
-    image: familyplate/server:latest
-    container_name: familyplate
+  home-cms:
+    image: home-cms/server:latest
+    container_name: home-cms
     ports:
       - "3000:3000"
     volumes:
-      - /volume1/docker/familyplate/data:/app/data
+      - /volume1/docker/home-cms/data:/app/data
     environment:
-      DATABASE_PATH: /app/data/familyplate.db
+      DATABASE_PATH: /app/data/home-cms.db
       JWT_SECRET: your-generated-secret-here
       NEXTAUTH_SECRET: your-generated-secret-here
       ENCRYPTION_KEY: your-generated-hex-key-here
@@ -54,7 +54,7 @@ plain Docker Compose does.
 Either run from SSH:
 
 ```bash
-cd /volume1/docker/familyplate
+cd /volume1/docker/home-cms
 docker compose up -d
 ```
 

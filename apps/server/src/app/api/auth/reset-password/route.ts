@@ -1,6 +1,6 @@
 import { type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
-import { ResetPasswordRequestSchema } from "@familyplate/shared";
+import { ResetPasswordRequestSchema } from "@home-cms/shared";
 import { consumePasswordResetToken } from "@/lib/auth/password-reset";
 import { hashPassword } from "@/lib/auth/password";
 import { db } from "@/lib/db/client";

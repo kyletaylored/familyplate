@@ -1,13 +1,15 @@
-# FamilyPlate
+# Home CMS
 
 [![CI](https://github.com/kyletaylored/familyplate/actions/workflows/ci.yml/badge.svg)](https://github.com/kyletaylored/familyplate/actions/workflows/ci.yml)
 [![Deploy docs](https://github.com/kyletaylored/familyplate/actions/workflows/deploy-docs.yml/badge.svg)](https://github.com/kyletaylored/familyplate/actions/workflows/deploy-docs.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Self-hosted family meal planning.** A Docker image runs on any home PC or NAS and serves both a
-web UI and a REST API. A companion mobile app connects to that server by URL and credentials, so
-the whole family can plan meals from their phones — no subscriptions, no third-party cloud, no
-telemetry. Your data stays on hardware you own.
+**An open-source, self-hosted family hub** — the kind of thing Skylight Calendar, Cozyla, or Hearth
+give you as a paid cloud subscription, but running on hardware you own. A Docker image runs on any
+home PC or NAS and serves both a web UI and a REST API. A companion mobile app connects to that
+server by URL and credentials, so the whole family can plan, check the calendar, and coordinate from
+their phones — no subscriptions, no third-party cloud, no telemetry. Your data stays on hardware you
+own.
 
 📖 **[Read the docs](https://kyletaylored.github.io/familyplate/)** — self-hosting guides, mobile
 app setup, feature docs, and the full API reference.
@@ -61,7 +63,7 @@ Requires Node 20+ and pnpm 9.
 
 ```bash
 pnpm install
-pnpm --filter @familyplate/shared build
+pnpm --filter @home-cms/shared build
 
 cd apps/server
 cp ../../.env.example .env   # fill in JWT_SECRET, NEXTAUTH_SECRET, ENCRYPTION_KEY

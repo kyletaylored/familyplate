@@ -1,6 +1,6 @@
 import { type NextRequest } from "next/server";
 import { and, eq, like } from "drizzle-orm";
-import { CreateCatalogItemSchema } from "@familyplate/shared";
+import { CreateCatalogItemSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { requireRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";

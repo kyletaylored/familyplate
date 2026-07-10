@@ -9,7 +9,7 @@ import { mealPlans, mealPlanEntries, recipes } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { serializeRecipe } from "@/lib/recipes/serialize";
-import type { MealSlot } from "@familyplate/shared";
+import type { MealSlot } from "@home-cms/shared";
 
 export default async function PlannerPage(
   props: {

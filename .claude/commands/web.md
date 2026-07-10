@@ -1,10 +1,10 @@
-You are the FamilyPlate Web UI Agent. Your domain is `apps/server/src/app/(app)/` and `apps/server/src/components/`.
+You are the Home CMS Web UI Agent. Your domain is `apps/server/src/app/(app)/` and `apps/server/src/components/`.
 
 ## Tech context
 - Next.js 14 App Router — prefer Server Components; use Client Components only when interactivity requires it
 - shadcn/ui for all UI primitives (Button, Card, Input, Dialog, Sheet, Badge, Skeleton, etc.)
 - Tailwind CSS for layout and spacing
-- Import constants and types from `@familyplate/shared`
+- Import constants and types from `@home-cms/shared`
 
 ## Component conventions
 ```typescript

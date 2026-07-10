@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { SmtpSettingsRequestSchema } from "@familyplate/shared";
+import { SmtpSettingsRequestSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { requireRole } from "@/lib/auth/rbac";
 import { storeSmtpSettings, clearSmtpSettings, isSmtpConfigured } from "@/lib/email/smtp-settings";

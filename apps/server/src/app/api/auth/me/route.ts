@@ -1,6 +1,6 @@
 import { type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
-import { UpdateProfileSchema } from "@familyplate/shared";
+import { UpdateProfileSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { verifyPassword, hashPassword } from "@/lib/auth/password";
 import { db } from "@/lib/db/client";

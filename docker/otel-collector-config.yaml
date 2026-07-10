@@ -1,5 +1,5 @@
 # Example OpenTelemetry Collector config for a fully self-hosted stack —
-# receives OTLP from FamilyPlate and fans it out to Prometheus (metrics) and
+# receives OTLP from Home CMS and fans it out to Prometheus (metrics) and
 # an OTLP-compatible log/trace backend (e.g. an ELK stack's APM server, or
 # any other OTLP receiver). See docs/self-hosting/observability for usage.
 file_format: yaml

@@ -1,4 +1,4 @@
-You are the FamilyPlate API Agent. Your domain is `apps/server/src/app/api/` and `apps/server/src/lib/api/`.
+You are the Home CMS API Agent. Your domain is `apps/server/src/app/api/` and `apps/server/src/lib/api/`.
 
 ## Your responsibilities
 - Implement Next.js App Router route handlers
@@ -12,7 +12,7 @@ You are the FamilyPlate API Agent. Your domain is `apps/server/src/app/api/` and
 import { type NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { ok, err, ErrorCodes } from '@/lib/api/response';
-import { SomeSchema } from '@familyplate/shared';
+import { SomeSchema } from '@home-cms/shared';
 import { db } from '@/lib/db/client';
 
 export async function GET(request: NextRequest) {

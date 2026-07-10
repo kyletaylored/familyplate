@@ -12,7 +12,7 @@ concurrency:
 env:
   # Unit tests spin up their own isolated temp SQLite DB (see apps/server/src/test/setup.ts);
   # these are only needed so `next build` can query the settings table for the root page redirect.
-  DATABASE_PATH: ./data/familyplate.db
+  DATABASE_PATH: ./data/home-cms.db
   JWT_SECRET: ci_placeholder_secret_at_least_32_characters
   NEXTAUTH_SECRET: ci_placeholder_nextauth_secret_32chars
   # Must be valid hex decoding to exactly 32 bytes (AES-256-GCM key) — see
@@ -42,7 +42,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build shared package
-        run: pnpm --filter @familyplate/shared build
+        run: pnpm --filter @home-cms/shared build
 
       - name: Lint
         run: pnpm turbo run lint
@@ -70,7 +70,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build shared package
-        run: pnpm --filter @familyplate/shared build
+        run: pnpm --filter @home-cms/shared build
 
       - name: Run server unit tests
         run: pnpm --filter server test
@@ -98,7 +98,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build shared package
-        run: pnpm --filter @familyplate/shared build
+        run: pnpm --filter @home-cms/shared build
 
       - name: Run database migrations
         # `next build` statically renders the root route, which reads the
@@ -132,7 +132,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build shared package
-        run: pnpm --filter @familyplate/shared build
+        run: pnpm --filter @home-cms/shared build
 
       - name: Pre-create NativeWind's generated CSS cache file
         # Works around https://github.com/nativewind/nativewind/issues/838:

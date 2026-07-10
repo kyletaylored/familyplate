@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CUISINES, FOOD_GROUPS, COMPONENT_ROLES } from "@familyplate/shared";
-import type { CatalogItem } from "@familyplate/shared";
+import { CUISINES, FOOD_GROUPS, COMPONENT_ROLES } from "@home-cms/shared";
+import type { CatalogItem } from "@home-cms/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { IngredientAutocomplete } from "@/components/ingredient-autocomplete";

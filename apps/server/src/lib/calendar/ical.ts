@@ -39,7 +39,7 @@ export function buildIcs(calendarName: string, events: IcsEvent[]): string {
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//FamilyPlate//Meal Plan Export//EN",
+    "PRODID:-//Home CMS//Meal Plan Export//EN",
     "CALSCALE:GREGORIAN",
     `X-WR-CALNAME:${escapeText(calendarName)}`,
   ];

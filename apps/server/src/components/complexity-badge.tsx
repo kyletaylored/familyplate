@@ -1,4 +1,4 @@
-import { complexityLevel, COMPLEXITY_LABELS } from "@familyplate/shared";
+import { complexityLevel, COMPLEXITY_LABELS } from "@home-cms/shared";
 import { cn } from "@/lib/utils";
 
 const LEVEL_CLASSES: Record<string, string> = {

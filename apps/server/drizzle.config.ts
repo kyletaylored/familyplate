@@ -5,6 +5,6 @@ export default {
   out: "./drizzle",
   dialect: "sqlite",
   dbCredentials: {
-    url: process.env.DATABASE_PATH ?? "./data/familyplate.db",
+    url: process.env.DATABASE_PATH ?? "./data/home-cms.db",
   },
 } satisfies Config;

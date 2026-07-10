@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { View, Text, Pressable } from "react-native";
 import { Swipeable } from "react-native-gesture-handler";
-import type { KidsPickWithRecipe } from "@familyplate/shared";
+import type { KidsPickWithRecipe } from "@home-cms/shared";
 import { apiClient } from "@/lib/api/client";
 import { useKidSession } from "@/lib/hooks/use-kid-session";
 

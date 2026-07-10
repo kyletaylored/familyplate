@@ -1,11 +1,11 @@
 import * as SQLite from "expo-sqlite";
-import type { Recipe, MealPlan } from "@familyplate/shared";
+import type { Recipe, MealPlan } from "@home-cms/shared";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
-    dbPromise = SQLite.openDatabaseAsync("familyplate-cache.db").then(async (db) => {
+    dbPromise = SQLite.openDatabaseAsync("home-cms-cache.db").then(async (db) => {
       await db.execAsync(`
         CREATE TABLE IF NOT EXISTS cache (
           key TEXT PRIMARY KEY,

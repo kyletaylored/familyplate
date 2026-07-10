@@ -34,7 +34,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build shared package
-        run: pnpm --filter @familyplate/shared build
+        run: pnpm --filter @home-cms/shared build
 
       - name: Run server unit tests
         run: pnpm --filter server test

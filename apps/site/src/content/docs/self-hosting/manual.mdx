@@ -1,9 +1,9 @@
 ---
 title: Manual Install
-description: Running FamilyPlate without Docker.
+description: Running Home CMS without Docker.
 ---
 
-Docker is the supported path, but FamilyPlate is a standard Next.js application and can run
+Docker is the supported path, but Home CMS is a standard Next.js application and can run
 directly on a machine with Node.js installed.
 
 ## Prerequisites
@@ -18,7 +18,7 @@ directly on a machine with Node.js installed.
 git clone https://github.com/kyletaylored/familyplate.git
 cd familyplate
 pnpm install
-pnpm --filter @familyplate/shared build
+pnpm --filter @home-cms/shared build
 
 cd apps/server
 cp .env.example .env
@@ -36,7 +36,7 @@ On Linux, wrap the start command in a `systemd` unit so it survives reboots:
 
 ```ini
 [Unit]
-Description=FamilyPlate
+Description=Home CMS
 After=network.target
 
 [Service]

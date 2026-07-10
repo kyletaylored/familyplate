@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, and, gte } from "drizzle-orm";
-import type { MealPlanEntry } from "@familyplate/shared";
+import type { MealPlanEntry } from "@home-cms/shared";
 import { db } from "@/lib/db/client";
 import {
   mealPlans,

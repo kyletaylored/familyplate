@@ -49,7 +49,7 @@ export default function ConnectScreen() {
   return (
     <View className="flex-1 items-center justify-center bg-white px-6">
       <View className="w-full max-w-[360px] gap-3">
-        <Text className="text-center text-2xl font-bold">FamilyPlate</Text>
+        <Text className="text-center text-2xl font-bold">Home CMS</Text>
         <Text className="text-center text-gray-500">Connect to your server</Text>
 
         {error && (

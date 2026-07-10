@@ -5,17 +5,17 @@
 #   docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d
 #
 # Then set OTEL_ENABLED=1 and OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
-# in your .env so the familyplate service exports to this collector. Point
+# in your .env so the home-cms service exports to this collector. Point
 # otel-collector-config.yaml's exporters at your own Prometheus/ELK stack —
 # the bundled config is a starting point, not a complete stack.
 services:
-  familyplate:
+  home-cms:
     depends_on:
       - otel-collector
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
-    container_name: familyplate-otel-collector
+    container_name: home-cms-otel-collector
     volumes:
       - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
     ports:

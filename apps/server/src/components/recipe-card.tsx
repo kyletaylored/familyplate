@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Recipe, AvoidanceFlag } from "@familyplate/shared";
+import type { Recipe, AvoidanceFlag } from "@home-cms/shared";
 import { ComplexityBadge } from "@/components/complexity-badge";
 import { AvoidanceFlagList } from "@/components/avoidance-flag";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

@@ -2,7 +2,7 @@ import { eq, avg } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { mealRatings, type Recipe as DbRecipe } from "@/lib/db/schema";
 import { getAvoidanceFlags } from "./filter-by-preferences";
-import type { Recipe } from "@familyplate/shared";
+import type { Recipe } from "@home-cms/shared";
 
 function parseJsonArray(value: string | null): string[] {
   if (!value) return [];

@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { UpdateSettingsSchema } from "@familyplate/shared";
+import { UpdateSettingsSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { requireRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";

@@ -437,7 +437,7 @@ export function SettingsForm({
             <Input
               value={smtpFrom}
               onChange={(e) => setSmtpFrom(e.target.value)}
-              placeholder="FamilyPlate <noreply@example.com>"
+              placeholder="Home CMS <noreply@example.com>"
             />
           </label>
           <label className="flex items-center gap-2 text-sm">

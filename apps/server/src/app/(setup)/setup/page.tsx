@@ -39,7 +39,7 @@ export default function SetupPage() {
     <main className="flex min-h-screen items-center justify-center bg-secondary/30 px-4">
       <div className="w-full max-w-md rounded-lg border-t-4 border-t-primary/60 border-x border-b bg-card p-8 shadow-sm">
         <h1 className="mb-1 flex items-center gap-2 text-2xl font-semibold">
-          <span aria-hidden>🌿</span> Welcome to FamilyPlate
+          <span aria-hidden>🌿</span> Welcome to Home CMS
         </h1>
         <p className="mb-6 text-sm text-muted-foreground">
           Step {step} of 3
@@ -130,7 +130,7 @@ export default function SetupPage() {
         {step === 3 && (
           <div className="space-y-4">
             <p className="text-sm">
-              Ready to create <strong>{householdName}</strong>&apos;s FamilyPlate
+              Ready to create <strong>{householdName}</strong>&apos;s Home CMS
               account for <strong>{name}</strong>.
             </p>
             <div className="flex gap-2">

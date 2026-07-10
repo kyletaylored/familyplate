@@ -8,5 +8,5 @@ export async function runStartup() {
   await seedCatalog();
   await seedRecipes();
   await backfillAdminFamilyMembers();
-  console.log("FamilyPlate server ready — version 1.0.0");
+  console.log("Home CMS server ready — version 1.0.0");
 }

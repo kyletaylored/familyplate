@@ -1,4 +1,4 @@
-import type { AvoidanceFlag } from "@familyplate/shared";
+import type { AvoidanceFlag } from "@home-cms/shared";
 import { cn } from "@/lib/utils";
 
 export function AvoidanceFlagList({ flags }: { flags: AvoidanceFlag[] }) {

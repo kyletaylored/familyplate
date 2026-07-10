@@ -23,7 +23,7 @@ export function RumInit({ enabled, applicationId, clientToken, site }: RumConfig
         applicationId,
         clientToken,
         site,
-        service: "familyplate",
+        service: "home-cms",
         env: process.env.NODE_ENV,
         sessionSampleRate: 100,
         sessionReplaySampleRate: 0,

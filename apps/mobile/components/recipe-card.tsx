@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Pressable, View, Text, Image } from "react-native";
-import type { Recipe, AvoidanceFlag } from "@familyplate/shared";
+import type { Recipe, AvoidanceFlag } from "@home-cms/shared";
 import { ComplexityBadge } from "./complexity-badge";
 import { AvoidanceFlagList } from "./avoidance-flag";
 

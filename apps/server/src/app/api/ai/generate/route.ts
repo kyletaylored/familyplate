@@ -3,7 +3,7 @@ import { like } from "drizzle-orm";
 import {
   GenerateRecipeRequestSchema,
   GeneratedRecipeSchema,
-} from "@familyplate/shared";
+} from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { retrieveGeminiKey } from "@/lib/ai/gemini";
 import { buildRecipePrompt } from "@/lib/ai/prompt-builder";

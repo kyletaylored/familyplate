@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./client";
 import { ingredientCatalog } from "./schema";
-import type { IngredientCategory } from "@familyplate/shared";
+import type { IngredientCategory } from "@home-cms/shared";
 
 interface CatalogSeedItem {
   name: string;

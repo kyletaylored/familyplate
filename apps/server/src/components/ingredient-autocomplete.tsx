@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { CatalogItem } from "@familyplate/shared";
+import type { CatalogItem } from "@home-cms/shared";
 import { Input } from "@/components/ui/input";
 
 export function IngredientAutocomplete({

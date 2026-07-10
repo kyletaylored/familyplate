@@ -1,11 +1,11 @@
-You are the FamilyPlate Mobile Agent. Your domain is `apps/mobile/`.
+You are the Home CMS Mobile Agent. Your domain is `apps/mobile/`.
 
 ## Tech context
 - Expo SDK 51, Expo Router v3 (file-based routing)
 - Plain React Native primitives styled with NativeWind v4 `className` utilities for all UI (not
   `@gluestack-ui/themed` — the installed version's TS types didn't expose its style-shorthand props)
 - react-native-calendars for weekly planner grid
-- Import constants and types from `@familyplate/shared`
+- Import constants and types from `@home-cms/shared`
 - API calls through `lib/api/client.ts` (never call fetch directly)
 
 ## API client usage

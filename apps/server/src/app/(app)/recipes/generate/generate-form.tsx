@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CUISINES } from "@familyplate/shared";
+import { CUISINES } from "@home-cms/shared";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 

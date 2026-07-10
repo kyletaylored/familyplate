@@ -1,5 +1,5 @@
 {
-  "name": "familyplate",
+  "name": "home-cms",
   "private": true,
   "scripts": {
     "build": "turbo run build",
@@ -8,7 +8,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
     "test": "turbo run test",
-    "build:docker": "docker build -f docker/Dockerfile -t familyplate/server:latest ."
+    "build:docker": "docker build -f docker/Dockerfile -t home-cms/server:latest ."
   },
   "devDependencies": {
     "prettier": "^3.7.4",

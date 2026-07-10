@@ -1,13 +1,13 @@
 services:
-  familyplate:
-    image: familyplate/server:latest
-    container_name: familyplate
+  home-cms:
+    image: home-cms/server:latest
+    container_name: home-cms
     ports:
       - "${PORT:-3000}:3000"
     volumes:
-      - familyplate_data:/app/data
+      - home_cms_data:/app/data
     environment:
-      DATABASE_PATH: /app/data/familyplate.db
+      DATABASE_PATH: /app/data/home-cms.db
       JWT_SECRET: ${JWT_SECRET}
       JWT_ACCESS_EXPIRY: ${JWT_ACCESS_EXPIRY:-1h}
       JWT_REFRESH_EXPIRY: ${JWT_REFRESH_EXPIRY:-7d}
@@ -25,7 +25,7 @@ services:
       OTEL_ENABLED: ${OTEL_ENABLED:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
-      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-familyplate-server}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-home-cms-server}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
@@ -34,4 +34,4 @@ services:
       retries: 3
       start_period: 15s
 volumes:
-  familyplate_data:
+  home_cms_data:

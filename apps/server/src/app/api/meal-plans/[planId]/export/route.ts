@@ -41,7 +41,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ planI
     );
 
     events.push({
-      uid: `${entry.id}@familyplate`,
+      uid: `${entry.id}@home-cms`,
       summary: recipe.name,
       description: `Complexity: ${recipe.complexity ?? "?"}/5 · Prep: ${recipe.prepMinutes ?? 0}min · Cook: ${recipe.cookMinutes ?? 0}min`,
       start,
@@ -49,12 +49,12 @@ export async function GET(request: NextRequest, props: { params: Promise<{ planI
     });
   }
 
-  const ics = buildIcs(`FamilyPlate — week of ${plan.weekStart}`, events);
+  const ics = buildIcs(`Home CMS — week of ${plan.weekStart}`, events);
 
   return new NextResponse(ics, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `attachment; filename="familyplate-${plan.weekStart}.ics"`,
+      "Content-Disposition": `attachment; filename="home-cms-${plan.weekStart}.ics"`,
     },
   });
 }

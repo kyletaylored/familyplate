@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { PexelsKeyRequestSchema } from "@familyplate/shared";
+import { PexelsKeyRequestSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { requireRole } from "@/lib/auth/rbac";
 import { storePexelsKey, validatePexelsKey, clearPexelsKey } from "@/lib/images/pexels";

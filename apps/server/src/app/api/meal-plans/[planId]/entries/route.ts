@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
-import { CreateEntrySchema } from "@familyplate/shared";
+import { CreateEntrySchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { db } from "@/lib/db/client";
 import { mealPlans, mealPlanEntries } from "@/lib/db/schema";

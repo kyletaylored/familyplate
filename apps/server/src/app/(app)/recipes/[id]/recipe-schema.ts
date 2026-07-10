@@ -1,4 +1,4 @@
-import type { Recipe } from "@familyplate/shared";
+import type { Recipe } from "@home-cms/shared";
 
 // Minimal ISO-8601 duration formatter for whole minutes — all we need since
 // prep/cook time are stored as integer minutes. https://schema.org/Duration

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { MealPlanEntry, Recipe } from "@familyplate/shared";
+import type { MealPlanEntry, Recipe } from "@home-cms/shared";
 import { RecipeCard } from "@/components/recipe-card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";

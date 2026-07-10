@@ -5,10 +5,10 @@ import * as SecureStore from "expo-secure-store";
 import { apiClient, ApiList, SECURE_STORE_KEYS } from "@/lib/api/client";
 
 // Payload's shape for the family-members collection — not the same as
-// @familyplate/shared's FamilyMember (that type describes the old app's
+// @home-cms/shared's FamilyMember (that type describes the old app's
 // Drizzle-shaped rows; the new backend's field names/types differ in
 // places, e.g. numeric id, isKid as a real boolean). A broader pass to
-// reconcile @familyplate/shared's types with the new backend is a
+// reconcile @home-cms/shared's types with the new backend is a
 // follow-up, not done as part of this screen's update.
 interface FamilyMember {
   id: number;

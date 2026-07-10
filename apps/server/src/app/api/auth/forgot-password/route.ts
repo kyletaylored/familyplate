@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { type NextRequest } from "next/server";
-import { ForgotPasswordRequestSchema } from "@familyplate/shared";
+import { ForgotPasswordRequestSchema } from "@home-cms/shared";
 import { findUserByLoginIdentifier } from "@/lib/auth/user-lookup";
 import { createPasswordResetToken } from "@/lib/auth/password-reset";
 import { isSmtpConfigured } from "@/lib/email/smtp-settings";
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     const host = requestHeaders.get("host") ?? "localhost";
     const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
     const resetUrl = `${protocol}://${host}/reset-password?token=${await createPasswordResetToken(user.id)}`;
-    const householdName = (await getSetting(SETTING_KEYS.HOUSEHOLD_NAME)) ?? "FamilyPlate";
+    const householdName = (await getSetting(SETTING_KEYS.HOUSEHOLD_NAME)) ?? "Home CMS";
     const { subject, html, text } = buildPasswordResetEmail(householdName, resetUrl);
 
     try {

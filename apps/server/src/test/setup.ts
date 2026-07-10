@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const dbDir = mkdtempSync(path.join(tmpdir(), "familyplate-test-"));
+const dbDir = mkdtempSync(path.join(tmpdir(), "home-cms-test-"));
 process.env.DATABASE_PATH = path.join(dbDir, `test-${randomUUID()}.db`);
 process.env.JWT_SECRET = "test_secret_at_least_32_characters_long";
 process.env.JWT_ACCESS_EXPIRY = "15m";

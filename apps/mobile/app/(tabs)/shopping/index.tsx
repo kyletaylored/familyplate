@@ -1,5 +1,5 @@
 import { ScrollView, View, Text, Pressable } from "react-native";
-import type { ShoppingList, ShoppingItem } from "@familyplate/shared";
+import type { ShoppingList, ShoppingItem } from "@home-cms/shared";
 import { useApi } from "@/lib/hooks/use-api";
 import { useShoppingChecks } from "@/lib/hooks/use-shopping-checks";
 import { useTabletLayout } from "@/lib/hooks/use-tablet-layout";

@@ -1,6 +1,6 @@
 ---
 title: Unraid
-description: Running FamilyPlate on Unraid via the Docker tab.
+description: Running Home CMS on Unraid via the Docker tab.
 ---
 
 ## Prerequisites
@@ -17,7 +17,7 @@ Your Unraid IP is shown on the Main tab, next to your server name (e.g. `192.168
 Unraid convention keeps persistent container data under `/mnt/user/appdata`:
 
 ```bash
-mkdir -p /mnt/user/appdata/familyplate/data
+mkdir -p /mnt/user/appdata/home-cms/data
 ```
 
 ## Add the container
@@ -28,15 +28,15 @@ Install "Compose Manager" from Community Applications, then create a new stack w
 
 ```yaml
 services:
-  familyplate:
-    image: familyplate/server:latest
-    container_name: familyplate
+  home-cms:
+    image: home-cms/server:latest
+    container_name: home-cms
     ports:
       - "3000:3000"
     volumes:
-      - /mnt/user/appdata/familyplate/data:/app/data
+      - /mnt/user/appdata/home-cms/data:/app/data
     environment:
-      DATABASE_PATH: /app/data/familyplate.db
+      DATABASE_PATH: /app/data/home-cms.db
       JWT_SECRET: your-generated-secret-here
       NEXTAUTH_SECRET: your-generated-secret-here
       ENCRYPTION_KEY: your-generated-hex-key-here
@@ -47,10 +47,10 @@ services:
 
 Docker → Add Container, then set:
 
-- Repository: `familyplate/server:latest`
+- Repository: `home-cms/server:latest`
 - Port: `3000:3000`
-- Path: `/mnt/user/appdata/familyplate/data` → `/app/data`
-- Variables: `DATABASE_PATH=/app/data/familyplate.db`, `JWT_SECRET`, `NEXTAUTH_SECRET`,
+- Path: `/mnt/user/appdata/home-cms/data` → `/app/data`
+- Variables: `DATABASE_PATH=/app/data/home-cms.db`, `JWT_SECRET`, `NEXTAUTH_SECRET`,
   `ENCRYPTION_KEY` (generate all three the same way, with `openssl rand -hex 32`)
 
 ## Access the web UI

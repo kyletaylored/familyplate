@@ -4,7 +4,7 @@ import { db } from "@/lib/db/client";
 import { settings } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
-import type { PexelsPhoto } from "@familyplate/shared";
+import type { PexelsPhoto } from "@home-cms/shared";
 
 export async function storePexelsKey(apiKey: string): Promise<void> {
   const { encrypted, iv } = encryptSecret(apiKey);

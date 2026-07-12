@@ -1,6 +1,9 @@
 services:
   home-cms:
     image: home-cms/server:latest
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     container_name: home-cms
     ports:
       - "${PORT:-3000}:3000"

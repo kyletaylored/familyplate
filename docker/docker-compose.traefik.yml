@@ -1,0 +1,24 @@
+# Reverse proxy fronting the whole stack behind friendly *.localhost
+# hostnames instead of raw ports. *.localhost always resolves to 127.0.0.1
+# in modern browsers (RFC 6761) — no DNS or /etc/hosts changes needed.
+# Direct ports (3000, 1080, 5000, ...) still work too; this is an additional
+# front door, not a replacement.
+#
+# Uses Traefik's static file provider (traefik/dynamic.yml), not the Docker
+# provider — the Docker provider needs socket access that rootless Docker
+# setups (increasingly common: Docker Desktop's rootless mode, Lima/colima,
+# plain rootless Docker on Linux) don't grant to a container cleanly. A
+# fixed handful of known services doesn't need dynamic discovery anyway.
+services:
+  traefik:
+    image: traefik:v3.2
+    container_name: home-cms-traefik
+    command:
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+    ports:
+      - "${TRAEFIK_HTTP_PORT:-80}:80"
+    volumes:
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    restart: unless-stopped

@@ -2,7 +2,6 @@
 # receives OTLP from Home CMS and fans it out to Prometheus (metrics) and
 # an OTLP-compatible log/trace backend (e.g. an ELK stack's APM server, or
 # any other OTLP receiver). See docs/self-hosting/observability for usage.
-file_format: yaml
 receivers:
   otlp:
     protocols:
@@ -15,18 +14,18 @@ exporters:
   # Prometheus doesn't accept OTLP push directly — remote-write is its
   # native push protocol, so point this at your Prometheus's remote-write
   # receiver (enabled with Prometheus's --web.enable-remote-write-receiver).
-  prometheusremotewrite:
+  prometheus_remote_write:
     endpoint: http://prometheus:9090/api/v1/write
   # Point this at an ELK/OpenSearch APM server or any other OTLP HTTP
   # receiver for traces and logs.
-  otlphttp/elastic:
+  otlp_http/elastic:
     endpoint: http://apm-server:8200
 
 service:
   pipelines:
     metrics:
       receivers: [otlp]
-      exporters: [prometheusremotewrite]
+      exporters: [prometheus_remote_write]
     traces:
       receivers: [otlp]
-      exporters: [otlphttp/elastic]
+      exporters: [otlp_http/elastic]

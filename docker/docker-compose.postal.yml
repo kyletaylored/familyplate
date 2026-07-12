@@ -1,0 +1,36 @@
+services:
+  postal-mariadb:
+    image: mariadb:11
+    container_name: home-cms-postal-mariadb
+    environment:
+      MARIADB_ROOT_PASSWORD: ${POSTAL_DB_ROOT_PASSWORD:-postal}
+    volumes:
+      - postal_mariadb_data:/var/lib/mysql
+    restart: unless-stopped
+
+  postal-rabbitmq:
+    image: rabbitmq:3-management
+    container_name: home-cms-postal-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: postal
+      RABBITMQ_DEFAULT_PASS: ${POSTAL_RABBITMQ_PASSWORD:-postal}
+      RABBITMQ_DEFAULT_VHOST: postal
+    restart: unless-stopped
+
+  postal:
+    image: ghcr.io/postalserver/postal:3
+    container_name: home-cms-postal
+    depends_on:
+      - postal-mariadb
+      - postal-rabbitmq
+    volumes:
+      - postal_config:/opt/postal/config
+    ports:
+      - "${POSTAL_WEB_PORT:-5000}:5000" # Postal's own admin UI — organizations, mail servers, DKIM
+      - "${POSTAL_SMTP_PORT:-2525}:25" # point Home CMS's Settings > SMTP at this
+    command: postal run
+    restart: unless-stopped
+
+volumes:
+  postal_mariadb_data:
+  postal_config:

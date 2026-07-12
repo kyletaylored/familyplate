@@ -1,0 +1,29 @@
+# Static routing table — a fixed, small set of services, not a dynamically
+# scaling fleet, so this avoids Traefik's Docker-socket provider entirely
+# (which needs root/socket access that rootless Docker setups don't grant
+# cleanly). Backends are referenced by Compose service name, resolved via
+# Docker's built-in DNS on the shared default network.
+http:
+  routers:
+    home-cms:
+      rule: "Host(`app.localhost`)"
+      service: home-cms
+    maildev:
+      rule: "Host(`mail.localhost`)"
+      service: maildev
+    postal:
+      rule: "Host(`postal.localhost`)"
+      service: postal
+  services:
+    home-cms:
+      loadBalancer:
+        servers:
+          - url: "http://home-cms:3000"
+    maildev:
+      loadBalancer:
+        servers:
+          - url: "http://maildev:1080"
+    postal:
+      loadBalancer:
+        servers:
+          - url: "http://postal:5000"

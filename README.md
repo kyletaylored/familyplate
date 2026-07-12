@@ -79,15 +79,36 @@ pnpm --filter mobile start   # Expo dev server
 pnpm --filter site dev       # Astro dev server
 ```
 
-## Testing, linting, building
+## Common commands
 
-Everything runs through Turborepo across all four packages:
+The root `package.json` scripts are thin wrappers around Turborepo, running the same task across
+every workspace that defines it (`apps/server`, `apps/mobile`, `apps/site`, `packages/shared`):
 
 ```bash
-pnpm turbo run lint
-pnpm turbo run check-types
-pnpm turbo run test    # server: Vitest, mobile: Jest (jest-expo + Testing Library)
-pnpm turbo run build
+pnpm dev           # turbo run dev — starts every app's dev server in parallel
+pnpm build         # turbo run build
+pnpm lint          # turbo run lint
+pnpm check-types   # turbo run check-types
+pnpm test          # turbo run test — server: Vitest, mobile: Jest (jest-expo + Testing Library)
+pnpm format        # prettier --write, not run through turbo (no per-workspace task)
+pnpm build:docker  # docker build -f docker/Dockerfile -t home-cms/server:latest .
+```
+
+Prefer `make dev` / `make build` / `make run` if you don't want to remember these — see
+[Makefile shortcuts](#makefile-shortcuts) below.
+
+Run a single workspace's task directly with `pnpm --filter <name> <script>` — e.g.
+`pnpm --filter server db:migrate` or `pnpm --filter mobile start` (see [Local
+development](#local-development) above for the full list of per-app scripts).
+
+## Makefile shortcuts
+
+A minimal `Makefile` wraps the three commands used most often:
+
+```bash
+make dev     # pnpm dev — every app's dev server, in parallel
+make build   # pnpm build — production build of every app
+make run     # builds apps/server, then runs the standalone production server (like docker/Dockerfile)
 ```
 
 ## CI/CD

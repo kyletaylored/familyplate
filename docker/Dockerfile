@@ -21,6 +21,12 @@ COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_module
 COPY . .
 RUN pnpm --filter @home-cms/shared build
 ENV NEXT_TELEMETRY_DISABLED=1
+# `next build` statically prerenders "/" and "/setup", which query the
+# settings table — the DB must have its schema (no seed data needed)
+# before the build runs, or those pages fail to prerender. Build-time-only
+# DB, discarded after this stage (only .next/standalone is copied out).
+ENV DATABASE_PATH=/tmp/build.db
+RUN pnpm --filter server db:migrate
 RUN pnpm --filter server build
 
 FROM node:24-alpine AS runner

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, KeyRound } from "lucide-react";
+import type { CatalogItem } from "@home-cms/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,84 @@ function MemberAvatar({ icon, avatarColor }: { icon: string | null; avatarColor:
 }
 
 const EMPTY_LOGIN_DRAFT = { username: "", password: "", role: "household_member" as Role };
+
+// Free-text avoidance input with catalog-backed suggestions — unlike a
+// pick-one-item combobox, typing something not in the catalog (e.g. "dairy"
+// to catch multiple matching ingredients) is still valid, since avoidance
+// matching is a substring match against the catalog, not an exact-item
+// reference (see apps/server/src/lib/recipes/filter-by-preferences.ts).
+function AvoidanceInput({
+  value,
+  onChange,
+  onSubmit,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+}) {
+  const [results, setResults] = useState<CatalogItem[]>([]);
+  const [open, setOpen] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (value.trim().length < 1) return;
+    debounceRef.current = setTimeout(async () => {
+      const res = await fetch(`/api/catalog?search=${encodeURIComponent(value)}&limit=6`);
+      const json = await res.json().catch(() => null);
+      setResults(json?.data ?? []);
+    }, 250);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [value]);
+
+  // Derived rather than synced via effect — clearing the box should hide
+  // stale results immediately, without waiting on a render->effect->setState
+  // round trip.
+  const visibleResults = value.trim().length < 1 ? [] : results;
+
+  return (
+    <div className="relative flex-1">
+      <Input
+        placeholder="Add avoidance"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => visibleResults.length > 0 && setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            setOpen(false);
+            onSubmit();
+          }
+        }}
+        className="h-8 text-sm"
+      />
+      {open && visibleResults.length > 0 && (
+        <div className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-md border bg-popover text-popover-foreground shadow-md">
+          {visibleResults.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onChange(item.name);
+                setOpen(false);
+              }}
+            >
+              {item.name} <span className="text-xs text-muted-foreground">({item.category})</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function FamilyMembersSection({
   members,
@@ -263,11 +342,10 @@ export function FamilyMembersSection({
                 )}
               </ul>
               <div className="flex gap-2">
-                <Input
-                  placeholder="Add avoidance"
+                <AvoidanceInput
                   value={avoidanceDrafts[member.id] ?? ""}
-                  onChange={(e) => setAvoidanceDrafts((d) => ({ ...d, [member.id]: e.target.value }))}
-                  className="h-8 text-sm"
+                  onChange={(value) => setAvoidanceDrafts((d) => ({ ...d, [member.id]: value }))}
+                  onSubmit={() => addAvoidance(member.id)}
                 />
                 <Button size="sm" variant="outline" onClick={() => addAvoidance(member.id)}>
                   Add

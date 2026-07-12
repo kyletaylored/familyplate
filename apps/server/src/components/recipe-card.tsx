@@ -16,25 +16,42 @@ export function RecipeCard({
   const flags = avoidanceFlags ?? recipe.avoidanceFlags ?? [];
 
   if (size === "compact") {
+    const hardAvoidance = flags.some((flag) => flag.severity === "avoid");
+    const avoidanceTitle = flags.length
+      ? flags.map((f) => `${f.memberName} ${f.severity}s ${f.avoidanceValue}`).join("; ")
+      : undefined;
     return (
       <Link
         href={`/recipes/${recipe.id}`}
-        className="flex min-h-[64px] flex-col justify-center gap-1 rounded-md border bg-card p-2 text-xs hover:bg-accent"
+        className={`flex min-h-[64px] flex-col justify-center gap-1 rounded-md border bg-card p-2 text-xs hover:bg-accent ${
+          hardAvoidance ? "border-red-300" : ""
+        }`}
       >
         <div className="flex items-center justify-between gap-1">
           <span className="truncate font-medium">{recipe.name}</span>
-          <span
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{
-              backgroundColor:
-                recipe.complexity && recipe.complexity <= 2
-                  ? "#16a34a"
-                  : recipe.complexity === 3
-                    ? "#d97706"
-                    : "#dc2626",
-            }}
-            aria-hidden
-          />
+          <div className="flex shrink-0 items-center gap-1">
+            {flags.length > 0 && (
+              <span
+                aria-label={avoidanceTitle}
+                title={avoidanceTitle}
+                className={hardAvoidance ? "text-red-600" : "text-amber-600"}
+              >
+                ⚠
+              </span>
+            )}
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor:
+                  recipe.complexity && recipe.complexity <= 2
+                    ? "#16a34a"
+                    : recipe.complexity === 3
+                      ? "#d97706"
+                      : "#dc2626",
+              }}
+              aria-hidden
+            />
+          </div>
         </div>
         <span className="truncate text-muted-foreground">{recipe.cuisine}</span>
       </Link>

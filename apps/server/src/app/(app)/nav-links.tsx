@@ -5,9 +5,13 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
+  { href: "/calendar", label: "Calendar" },
   { href: "/planner", label: "Planner" },
   { href: "/recipes", label: "Recipes" },
   { href: "/shopping", label: "Shopping" },
+  { href: "/lists", label: "Lists" },
+  { href: "/chores", label: "Chores" },
+  { href: "/rewards", label: "Rewards" },
   { href: "/family", label: "Family" },
   { href: "/settings", label: "Settings" },
 ];

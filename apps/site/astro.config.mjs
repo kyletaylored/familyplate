@@ -12,7 +12,7 @@ import tailwindcss from "@tailwindcss/vite";
 // Landing page components manually concatenate `${base}some/path/` (see
 // src/components/landing/*.astro), so the trailing slash must always be
 // present regardless of how it arrives from the environment.
-const rawBase = process.env.SITE_BASE ?? "/familyplate/";
+const rawBase = process.env.SITE_BASE ?? "/home-cms/";
 const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 
 export default defineConfig({
@@ -23,7 +23,7 @@ export default defineConfig({
       description: "Self-hosted family hub — planning, calendar, and more",
       favicon: "/favicon.svg",
       social: [
-        { icon: 'github', label: 'GitHub', href: "https://github.com/kyletaylored/familyplate" }
+        { icon: 'github', label: 'GitHub', href: "https://github.com/kyletaylored/home-cms" }
       ],
       customCss: ["./src/styles/custom.css"],
       sidebar: [

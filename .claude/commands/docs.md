@@ -18,7 +18,7 @@ export default defineConfig({
       title: 'Home CMS',
       description: 'Self-hosted family hub',
       logo: { src: './src/assets/logo.svg' },
-      social: { github: 'https://github.com/yourusername/familyplate' },
+      social: { github: 'https://github.com/yourusername/home-cms' },
       customCss: ['./src/styles/custom.css'],
       sidebar: [
         { label: 'Getting Started', items: [

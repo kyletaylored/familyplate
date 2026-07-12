@@ -1,17 +1,17 @@
 # Home CMS
 
-[![CI](https://github.com/kyletaylored/familyplate/actions/workflows/ci.yml/badge.svg)](https://github.com/kyletaylored/familyplate/actions/workflows/ci.yml)
-[![Deploy docs](https://github.com/kyletaylored/familyplate/actions/workflows/deploy-docs.yml/badge.svg)](https://github.com/kyletaylored/familyplate/actions/workflows/deploy-docs.yml)
+[![CI](https://github.com/kyletaylored/home-cms/actions/workflows/ci.yml/badge.svg)](https://github.com/kyletaylored/home-cms/actions/workflows/ci.yml)
+[![Deploy docs](https://github.com/kyletaylored/home-cms/actions/workflows/deploy-docs.yml/badge.svg)](https://github.com/kyletaylored/home-cms/actions/workflows/deploy-docs.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**An open-source, self-hosted family hub** — the kind of thing Skylight Calendar, Cozyla, or Hearth
-give you as a paid cloud subscription, but running on hardware you own. A Docker image runs on any
-home PC or NAS and serves both a web UI and a REST API. A companion mobile app connects to that
-server by URL and credentials, so the whole family can plan, check the calendar, and coordinate from
-their phones — no subscriptions, no third-party cloud, no telemetry. Your data stays on hardware you
-own.
+**An open-source, self-hosted family organization system** — a shared household hub for planning,
+calendars, chores, and coordination, running on hardware you own instead of a paid cloud
+subscription. A Docker image runs on any home PC or NAS and serves both a web UI and a REST API. A
+companion mobile app connects to that server by URL and credentials, so the whole family can plan,
+check the calendar, and coordinate from their phones — no subscriptions, no third-party cloud, no
+telemetry. Your data stays on hardware you own.
 
-📖 **[Read the docs](https://kyletaylored.github.io/familyplate/)** — self-hosting guides, mobile
+📖 **[Read the docs](https://kyletaylored.github.io/home-cms/)** — self-hosting guides, mobile
 app setup, feature docs, and the full API reference.
 
 ## What's inside
@@ -39,7 +39,7 @@ This is a pnpm + Turborepo monorepo:
 Each app has its own `CLAUDE.md` describing its conventions; the root `CLAUDE.md` and
 `.claude/commands/*.md` define the specialist agent context this project was built with. See
 [`apps/site/src/content/docs/reference/prd.md`](apps/site/src/content/docs/reference/prd.md) (also
-published on the [docs site](https://kyletaylored.github.io/familyplate/reference/prd/)) for the
+published on the [docs site](https://kyletaylored.github.io/home-cms/reference/prd/)) for the
 full engineering spec this project was built from, including every place the shipped build
 deviates from the original plan.
 
@@ -53,7 +53,7 @@ docker compose -f docker/docker-compose.yml up -d
 ```
 
 Then open `http://localhost:3000` and complete the setup wizard. See the
-[self-hosting docs](https://kyletaylored.github.io/familyplate/self-hosting/docker-compose/) for
+[self-hosting docs](https://kyletaylored.github.io/home-cms/self-hosting/docker-compose/) for
 the full environment variable reference, NAS-specific guides (Synology, Unraid, TrueNAS SCALE), and
 backup instructions.
 
@@ -116,7 +116,7 @@ make run     # builds apps/server, then runs the standalone production server (l
 - **`ci.yml`** — lint, typecheck, test, and build on every push and pull request, plus an
   `expo export` bundle smoke test for the mobile app
 - **`release.yml`** — on a `v*.*.*` tag push: re-runs tests, builds and pushes a multi-arch Docker
-  image to GHCR (`ghcr.io/kyletaylored/familyplate`), and cuts a GitHub Release
+  image to GHCR (`ghcr.io/kyletaylored/home-cms`), and cuts a GitHub Release
 - **`deploy-docs.yml`** — builds the docs site and publishes it to GitHub Pages
 
 Cut a release with:

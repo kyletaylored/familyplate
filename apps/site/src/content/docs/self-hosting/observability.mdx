@@ -36,7 +36,7 @@ Home CMS sends to any other backend.
 
 ## Recipe: local OpenTelemetry Collector
 
-For a fully self-hosted setup, run the bundled [`docker-compose.otel.yml`](https://github.com/kyletaylored/familyplate/blob/main/docker/docker-compose.otel.yml)
+For a fully self-hosted setup, run the bundled [`docker-compose.otel.yml`](https://github.com/kyletaylored/home-cms/blob/main/docker/docker-compose.otel.yml)
 override alongside the main compose file:
 
 ```bash
@@ -50,7 +50,7 @@ OTEL_ENABLED=1
 OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
 ```
 
-The bundled [`otel-collector-config.yaml`](https://github.com/kyletaylored/familyplate/blob/main/docker/otel-collector-config.yaml)
+The bundled [`otel-collector-config.yaml`](https://github.com/kyletaylored/home-cms/blob/main/docker/otel-collector-config.yaml)
 is a starting point — edit its exporters to point at your own backend.
 
 ## Recipe: Prometheus

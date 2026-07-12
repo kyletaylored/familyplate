@@ -48,7 +48,7 @@ jobs:
       - name: Build site
         working-directory: apps/site
         env:
-          # astro.config.mjs falls back to /familyplate/ if this is unset —
+          # astro.config.mjs falls back to /home-cms/ if this is unset —
           # only needed here so a repo rename or fork under a different name
           # still deploys with correct links.
           SITE_BASE: ${{ steps.pages.outputs.base_path }}

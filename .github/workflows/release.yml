@@ -112,4 +112,4 @@ jobs:
             docker pull ghcr.io/${{ github.repository }}:${{ github.ref_name }}
             ```
 
-            See the [self-hosting docs](https://${{ github.repository_owner }}.github.io/familyplate/self-hosting/docker-compose/) for the full docker-compose setup.
+            See the [self-hosting docs](https://${{ github.repository_owner }}.github.io/home-cms/self-hosting/docker-compose/) for the full docker-compose setup.

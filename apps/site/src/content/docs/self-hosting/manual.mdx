@@ -15,8 +15,8 @@ directly on a machine with Node.js installed.
 ## Steps
 
 ```bash
-git clone https://github.com/kyletaylored/familyplate.git
-cd familyplate
+git clone https://github.com/kyletaylored/home-cms.git
+cd home-cms
 pnpm install
 pnpm --filter @home-cms/shared build
 
@@ -40,16 +40,16 @@ Description=Home CMS
 After=network.target
 
 [Service]
-WorkingDirectory=/opt/familyplate/apps/server
+WorkingDirectory=/opt/home-cms/apps/server
 ExecStart=/usr/bin/pnpm start
 Restart=always
-EnvironmentFile=/opt/familyplate/apps/server/.env
+EnvironmentFile=/opt/home-cms/apps/server/.env
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Then `systemctl enable --now familyplate`.
+Then `systemctl enable --now home-cms`.
 
 ## What's next?
 

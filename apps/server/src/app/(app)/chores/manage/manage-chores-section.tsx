@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Power } from "lucide-react";
+import { Plus, Trash2, Power, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CHORE_PACKS } from "@/lib/chores/chorePacks";
 import {
   Select,
   SelectTrigger,
@@ -86,6 +87,9 @@ export function ManageChoresSection({
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState(EMPTY_CHORE_DRAFT);
   const [saving, setSaving] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [selectedTemplates, setSelectedTemplates] = useState<Set<string>>(new Set());
+  const [importingTemplates, setImportingTemplates] = useState(false);
   const [assigningChoreId, setAssigningChoreId] = useState<string | null>(null);
   const [assignDraft, setAssignDraft] = useState<{
     memberId: string;
@@ -115,6 +119,43 @@ export function ManageChoresSection({
     }
     setAdding(false);
     setDraft(EMPTY_CHORE_DRAFT);
+    router.refresh();
+  }
+
+  function toggleTemplate(key: string) {
+    setSelectedTemplates((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  async function importSelectedTemplates() {
+    const existingNames = new Set(chores.map((c) => c.name.trim().toLowerCase()));
+    const toCreate = CHORE_PACKS.flatMap((pack) =>
+      pack.chores
+        .filter((item) => selectedTemplates.has(`${pack.id}:${item.name}`))
+        .filter((item) => !existingNames.has(item.name.trim().toLowerCase())),
+    );
+    if (toCreate.length === 0) {
+      setTemplateOpen(false);
+      setSelectedTemplates(new Set());
+      return;
+    }
+    setImportingTemplates(true);
+    await Promise.all(
+      toCreate.map((item) =>
+        fetch("/api/chores", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: item.name, icon: item.icon, pointsValue: item.pointsValue }),
+        }),
+      ),
+    );
+    setImportingTemplates(false);
+    setTemplateOpen(false);
+    setSelectedTemplates(new Set());
     router.refresh();
   }
 
@@ -161,7 +202,11 @@ export function ManageChoresSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={() => setTemplateOpen(true)}>
+          <Sparkles className="mr-2 h-4 w-4" />
+          Add from template
+        </Button>
         <Button onClick={() => setAdding(true)}>
           <Plus className="mr-2 h-4 w-4" />
           Add chore
@@ -285,6 +330,68 @@ export function ManageChoresSection({
             </Button>
             <Button onClick={createChore} disabled={saving}>
               {saving ? "Creating..." : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={templateOpen}
+        onOpenChange={(open) => {
+          setTemplateOpen(open);
+          if (!open) setSelectedTemplates(new Set());
+        }}
+      >
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add from template</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {CHORE_PACKS.map((pack) => (
+              <div key={pack.id}>
+                <p className="mb-2 text-sm font-medium">{pack.label}</p>
+                <div className="flex flex-wrap gap-2">
+                  {pack.chores.map((item) => {
+                    const key = `${pack.id}:${item.name}`;
+                    const alreadyExists = chores.some(
+                      (c) => c.name.trim().toLowerCase() === item.name.trim().toLowerCase(),
+                    );
+                    const selected = selectedTemplates.has(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={alreadyExists}
+                        onClick={() => toggleTemplate(key)}
+                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                          alreadyExists
+                            ? "cursor-not-allowed border-muted text-muted-foreground opacity-50"
+                            : selected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-input hover:bg-accent"
+                        }`}
+                      >
+                        <span aria-hidden>{item.icon}</span>
+                        {item.name}
+                        {alreadyExists && <span className="text-xs">(added)</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTemplateOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={importSelectedTemplates}
+              disabled={importingTemplates || selectedTemplates.size === 0}
+            >
+              {importingTemplates
+                ? "Adding..."
+                : `Add ${selectedTemplates.size || ""} selected`.trim()}
             </Button>
           </DialogFooter>
         </DialogContent>

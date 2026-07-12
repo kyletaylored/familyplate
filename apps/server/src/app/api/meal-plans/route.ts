@@ -52,9 +52,9 @@ export async function GET(request: NextRequest) {
 
   const entriesWithRecipes = await Promise.all(
     entries.map(async (entry) => {
-      const recipe = await db.query.recipes.findFirst({
-        where: eq(recipes.id, entry.recipeId),
-      });
+      const recipe = entry.recipeId
+        ? await db.query.recipes.findFirst({ where: eq(recipes.id, entry.recipeId) })
+        : undefined;
       return {
         ...entry,
         recipe: recipe ? await serializeRecipe(recipe) : undefined,

@@ -44,7 +44,7 @@ describe("autofillPlan", () => {
 
     for (const entry of entries) {
       const recipe = await db.query.recipes.findFirst({
-        where: eq(recipesTable.id, entry.recipeId),
+        where: eq(recipesTable.id, entry.recipeId!),
       });
       expect(recipe!.complexity ?? 0).toBeLessThanOrEqual(1);
     }

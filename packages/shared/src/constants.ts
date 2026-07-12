@@ -69,6 +69,9 @@ export type ComponentRole = (typeof COMPONENT_ROLES)[number];
 export const MEAL_SLOTS = ["breakfast", "lunch", "dinner", "snack"] as const;
 export type MealSlot = (typeof MEAL_SLOTS)[number];
 
+export const MEAL_ENTRY_KINDS = ["recipe", "leftovers", "freeform"] as const;
+export type MealEntryKind = (typeof MEAL_ENTRY_KINDS)[number];
+
 export const AVOIDANCE_SEVERITIES = ["dislike", "avoid"] as const;
 export type AvoidanceSeverity = (typeof AVOIDANCE_SEVERITIES)[number];
 

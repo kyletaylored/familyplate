@@ -80,7 +80,7 @@ export async function autofillPlan(
   }
   const foodGroupCounts: Record<string, number> = {};
   for (const entry of existingEntries) {
-    if (entry.mealSlot !== "dinner") continue;
+    if (entry.mealSlot !== "dinner" || !entry.recipeId) continue;
     const recipe = await db.query.recipes.findFirst({ where: eq(recipes.id, entry.recipeId) });
     for (const group of parseJsonArray(recipe?.foodGroups ?? null)) {
       foodGroupCounts[group] = (foodGroupCounts[group] ?? 0) + 1;
@@ -157,6 +157,9 @@ export async function autofillPlan(
       recipeId: chosen.id,
       dayOfWeek: day,
       mealSlot: "dinner" as const,
+      entryKind: "recipe" as const,
+      leftoverSourceEntryId: null,
+      freeformLabel: null,
       complexityOverride: null,
       gcalEventId: null,
     };

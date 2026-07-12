@@ -2,7 +2,7 @@ import { and, gte, lte, inArray } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { calendarEvents, mealPlans, mealPlanEntries, recipes, tasks } from "@/lib/db/schema";
 import { getChoreBoard } from "@/lib/chores/getChoreBoard";
-import type { UnifiedCalendarItem } from "@home-cms/shared";
+import type { UnifiedCalendarItem, MealEntryKind } from "@home-cms/shared";
 
 export type UnifiedItem = UnifiedCalendarItem;
 
@@ -64,7 +64,7 @@ export async function getUnifiedRange(start: string, end: string): Promise<Unifi
       .select()
       .from(mealPlanEntries)
       .where(inArray(mealPlanEntries.planId, plans.map((p) => p.id)));
-    const recipeIds = entries.map((e) => e.recipeId);
+    const recipeIds = entries.map((e) => e.recipeId).filter((id): id is string => id !== null);
     const entryRecipes = recipeIds.length
       ? await db.select().from(recipes).where(inArray(recipes.id, recipeIds))
       : [];
@@ -73,14 +73,21 @@ export async function getUnifiedRange(start: string, end: string): Promise<Unifi
       if (!plan) continue;
       const date = addDays(plan.weekStart, entry.dayOfWeek);
       if (date < start || date > end) continue;
-      const recipe = entryRecipes.find((r) => r.id === entry.recipeId);
+      const recipe = entry.recipeId ? entryRecipes.find((r) => r.id === entry.recipeId) : undefined;
+      const title =
+        entry.entryKind === "freeform"
+          ? (entry.freeformLabel ?? "Meal")
+          : entry.entryKind === "leftovers"
+            ? "Leftovers"
+            : (recipe?.name ?? "Meal");
       items.push({
         kind: "meal",
         id: entry.id,
-        title: recipe?.name ?? "Meal",
+        title,
         date,
         mealSlot: entry.mealSlot,
         recipeId: entry.recipeId,
+        entryKind: entry.entryKind as MealEntryKind,
       });
     }
   }

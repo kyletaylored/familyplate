@@ -81,6 +81,10 @@ export async function syncWeekToCalendar(
 
   for (const entry of entries) {
     try {
+      // Leftovers/freeform entries have no recipe — they're picked up by the
+      // unified calendar's materialize step instead, not this recipe-specific
+      // push path.
+      if (!entry.recipeId) continue;
       const recipe = await db.query.recipes.findFirst({ where: eq(recipes.id, entry.recipeId) });
       if (!recipe) throw new Error("Recipe not found");
 

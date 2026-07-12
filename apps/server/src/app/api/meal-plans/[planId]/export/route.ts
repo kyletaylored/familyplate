@@ -30,20 +30,37 @@ export async function GET(request: NextRequest, props: { params: Promise<{ planI
 
   const events: IcsEvent[] = [];
   for (const entry of entries) {
-    const recipe = await db.query.recipes.findFirst({ where: eq(recipes.id, entry.recipeId) });
-    if (!recipe) continue;
+    let summary: string;
+    let description: string;
+    let durationMinutes = 0;
 
-    const { start, end } = computeEventTimes(
-      plan.weekStart,
-      entry.dayOfWeek,
-      mealTime,
-      (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0),
-    );
+    if (entry.entryKind === "freeform") {
+      summary = entry.freeformLabel ?? "Meal";
+      description = "";
+    } else if (entry.entryKind === "leftovers") {
+      const source = entry.leftoverSourceEntryId
+        ? await db.query.mealPlanEntries.findFirst({ where: eq(mealPlanEntries.id, entry.leftoverSourceEntryId) })
+        : undefined;
+      const sourceRecipe = source?.recipeId
+        ? await db.query.recipes.findFirst({ where: eq(recipes.id, source.recipeId) })
+        : undefined;
+      summary = sourceRecipe ? `Leftovers: ${sourceRecipe.name}` : "Leftovers";
+      description = "";
+    } else {
+      if (!entry.recipeId) continue;
+      const recipe = await db.query.recipes.findFirst({ where: eq(recipes.id, entry.recipeId) });
+      if (!recipe) continue;
+      summary = recipe.name;
+      description = `Complexity: ${recipe.complexity ?? "?"}/5 · Prep: ${recipe.prepMinutes ?? 0}min · Cook: ${recipe.cookMinutes ?? 0}min`;
+      durationMinutes = (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0);
+    }
+
+    const { start, end } = computeEventTimes(plan.weekStart, entry.dayOfWeek, mealTime, durationMinutes);
 
     events.push({
       uid: `${entry.id}@home-cms`,
-      summary: recipe.name,
-      description: `Complexity: ${recipe.complexity ?? "?"}/5 · Prep: ${recipe.prepMinutes ?? 0}min · Cook: ${recipe.cookMinutes ?? 0}min`,
+      summary,
+      description,
       start,
       end,
     });

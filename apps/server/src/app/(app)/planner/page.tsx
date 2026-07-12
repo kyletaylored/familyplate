@@ -9,7 +9,7 @@ import { mealPlans, mealPlanEntries, recipes } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { serializeRecipe } from "@/lib/recipes/serialize";
-import type { MealSlot } from "@home-cms/shared";
+import type { MealSlot, MealEntryKind } from "@home-cms/shared";
 
 export default async function PlannerPage(
   props: {
@@ -34,11 +34,25 @@ export default async function PlannerPage(
 
   const entries = await Promise.all(
     rawEntries.map(async (entry) => {
-      const recipe = await db.query.recipes.findFirst({ where: eq(recipes.id, entry.recipeId) });
+      const recipe = entry.recipeId
+        ? await db.query.recipes.findFirst({ where: eq(recipes.id, entry.recipeId) })
+        : undefined;
+      let leftoverSourceRecipeName: string | null = null;
+      if (entry.entryKind === "leftovers" && entry.leftoverSourceEntryId) {
+        const source = await db.query.mealPlanEntries.findFirst({
+          where: eq(mealPlanEntries.id, entry.leftoverSourceEntryId),
+        });
+        if (source?.recipeId) {
+          const sourceRecipe = await db.query.recipes.findFirst({ where: eq(recipes.id, source.recipeId) });
+          leftoverSourceRecipeName = sourceRecipe?.name ?? null;
+        }
+      }
       return {
         ...entry,
         mealSlot: entry.mealSlot as MealSlot,
+        entryKind: entry.entryKind as MealEntryKind,
         recipe: recipe ? await serializeRecipe(recipe) : undefined,
+        leftoverSourceRecipeName,
       };
     }),
   );

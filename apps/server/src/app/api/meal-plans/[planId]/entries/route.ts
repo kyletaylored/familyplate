@@ -27,9 +27,12 @@ export async function POST(request: NextRequest, props: { params: Promise<{ plan
   const entry = {
     id: randomUUID(),
     planId: params.planId,
-    recipeId: parsed.data.recipeId,
     dayOfWeek: parsed.data.dayOfWeek,
     mealSlot: parsed.data.mealSlot,
+    entryKind: parsed.data.entryKind,
+    recipeId: parsed.data.entryKind === "recipe" ? parsed.data.recipeId : null,
+    leftoverSourceEntryId: parsed.data.entryKind === "leftovers" ? parsed.data.leftoverSourceEntryId : null,
+    freeformLabel: parsed.data.entryKind === "freeform" ? parsed.data.freeformLabel : null,
     complexityOverride: null,
     gcalEventId: null,
   };

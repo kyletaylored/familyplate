@@ -63,6 +63,7 @@ export default function PlannerScreen() {
     if (pickerDay === null || !plan) return;
     try {
       await apiClient.post(`/api/meal-plans/${plan.id}/entries`, {
+        entryKind: "recipe",
         recipeId,
         dayOfWeek: pickerDay,
         mealSlot: "dinner",
@@ -79,6 +80,7 @@ export default function PlannerScreen() {
     if (!addToPlanPick || !plan) return;
     try {
       await apiClient.post(`/api/meal-plans/${plan.id}/entries`, {
+        entryKind: "recipe",
         recipeId: addToPlanPick.recipeId,
         dayOfWeek: day,
         mealSlot: "dinner",

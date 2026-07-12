@@ -59,6 +59,10 @@ export async function aggregateShoppingList(weekStart: string): Promise<Shopping
       );
 
     for (const entry of entries) {
+      // Leftovers/freeform entries have no recipe, so nothing to add to the
+      // shopping list — the meal either reuses ingredients already bought
+      // for an earlier entry, or isn't cooked at home at all.
+      if (!entry.recipeId) continue;
       const recipe = await db.query.recipes.findFirst({
         where: eq(recipes.id, entry.recipeId),
       });

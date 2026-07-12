@@ -40,7 +40,7 @@ export async function materializeCalendarEvents(windowDays = 60): Promise<{ crea
             ),
           )
       : [];
-    const recipeIds = entries.map((e) => e.recipeId);
+    const recipeIds = entries.map((e) => e.recipeId).filter((id): id is string => id !== null);
     const entryRecipes = recipeIds.length
       ? await db.select().from(recipes).where(inArray(recipes.id, recipeIds))
       : [];
@@ -52,10 +52,16 @@ export async function materializeCalendarEvents(windowDays = 60): Promise<{ crea
       if (date < today || date > windowEnd) continue;
       if (existingProjections.some((p) => p.sourceId === entry.id)) continue;
 
-      const recipe = entryRecipes.find((r) => r.id === entry.recipeId);
+      const recipe = entry.recipeId ? entryRecipes.find((r) => r.id === entry.recipeId) : undefined;
+      const title =
+        entry.entryKind === "freeform"
+          ? (entry.freeformLabel ?? "Meal")
+          : entry.entryKind === "leftovers"
+            ? "Leftovers"
+            : (recipe?.name ?? "Meal");
       await db.insert(calendarEvents).values({
         id: randomUUID(),
-        title: recipe?.name ?? "Meal",
+        title,
         startAt: `${date}T18:00:00`,
         endAt: `${date}T19:00:00`,
         allDay: 0,

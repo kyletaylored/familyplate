@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   INGREDIENT_CATEGORIES,
   MEAL_SLOTS,
+  MEAL_ENTRY_KINDS,
   CHORE_RECURRENCES,
   REWARD_CURRENCIES,
   BANK_TRANSACTION_TYPES,
@@ -167,20 +168,39 @@ export const MealPlanSchema = z.object({
 export const MealPlanEntrySchema = z.object({
   id: z.string(),
   planId: z.string(),
-  recipeId: z.string(),
+  recipeId: z.string().nullable(),
   dayOfWeek: z.number().min(0).max(6),
   mealSlot: z.enum(MEAL_SLOTS),
+  entryKind: z.enum(MEAL_ENTRY_KINDS),
+  leftoverSourceEntryId: z.string().nullable(),
+  freeformLabel: z.string().nullable(),
   complexityOverride: z.number().nullable(),
   gcalEventId: z.string().nullable(),
   // Joined:
   recipe: RecipeSchema.optional(),
+  // Joined display info for a leftovers entry — the recipe name of the
+  // entry `leftoverSourceEntryId` points to, if it and its recipe still exist.
+  leftoverSourceRecipeName: z.string().nullable().optional(),
 });
-export const CreateEntrySchema = z.object({
-  recipeId: z.string(),
+const EntryPlacementSchema = z.object({
   dayOfWeek: z.number().min(0).max(6),
   mealSlot: z.enum(MEAL_SLOTS),
 });
-export const UpdateEntrySchema = CreateEntrySchema.partial();
+export const CreateEntrySchema = z.discriminatedUnion("entryKind", [
+  EntryPlacementSchema.extend({ entryKind: z.literal("recipe"), recipeId: z.string() }),
+  EntryPlacementSchema.extend({
+    entryKind: z.literal("leftovers"),
+    leftoverSourceEntryId: z.string(),
+  }),
+  EntryPlacementSchema.extend({
+    entryKind: z.literal("freeform"),
+    freeformLabel: z.string().min(1),
+  }),
+]);
+export const UpdateEntrySchema = z.object({
+  dayOfWeek: z.number().min(0).max(6).optional(),
+  mealSlot: z.enum(MEAL_SLOTS).optional(),
+});
 
 // Shopping list
 export const ShoppingItemSchema = z.object({
@@ -534,7 +554,8 @@ export const UnifiedCalendarItemSchema = z.discriminatedUnion("kind", [
     title: z.string(),
     date: z.string(),
     mealSlot: z.string(),
-    recipeId: z.string(),
+    recipeId: z.string().nullable(),
+    entryKind: z.enum(MEAL_ENTRY_KINDS),
   }),
   z.object({ kind: z.literal("task"), id: z.string(), title: z.string(), date: z.string(), completed: z.boolean() }),
   z.object({

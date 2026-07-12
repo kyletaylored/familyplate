@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  sqliteTable,
+  text,
+  integer,
+  index,
+  uniqueIndex,
+  type AnySQLiteColumn,
+} from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(), // uuid
@@ -141,11 +148,22 @@ export const mealPlanEntries = sqliteTable(
     planId: text("plan_id")
       .notNull()
       .references(() => mealPlans.id, { onDelete: "cascade" }),
-    recipeId: text("recipe_id")
-      .notNull()
-      .references(() => recipes.id),
+    // Nullable + set null (not cascade): a leftovers/freeform entry has no
+    // recipe at all, and a recipe entry should survive its recipe being
+    // deleted (falls back to a plain entry) rather than losing the whole
+    // meal-plan row.
+    recipeId: text("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
     dayOfWeek: integer("day_of_week").notNull(), // 0=Mon, 6=Sun
     mealSlot: text("meal_slot").notNull(), // MealSlot
+    entryKind: text("entry_kind").notNull().default("recipe"), // MealEntryKind: 'recipe' | 'leftovers' | 'freeform'
+    // Self-referencing: which prior entry these are leftovers of. Nullable
+    // even when entryKind === 'leftovers' — the source entry may have since
+    // been deleted; onDelete: "set null" preserves the leftovers entry itself.
+    leftoverSourceEntryId: text("leftover_source_entry_id").references(
+      (): AnySQLiteColumn => mealPlanEntries.id,
+      { onDelete: "set null" },
+    ),
+    freeformLabel: text("freeform_label"), // e.g. "Packed lunch", "Eating out" — only for entryKind === 'freeform'
     complexityOverride: integer("complexity_override"),
     gcalEventId: text("gcal_event_id"),
   },

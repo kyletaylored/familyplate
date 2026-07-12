@@ -26,6 +26,7 @@ export default function KidsLayout() {
       >
         <Stack.Screen name="browse" options={{ title: "" }} />
         <Stack.Screen name="picks" options={{ title: "" }} />
+        <Stack.Screen name="chores" options={{ title: "" }} />
       </Stack>
       <PinExitSheet visible={exitOpen} onClose={() => setExitOpen(false)} />
     </>

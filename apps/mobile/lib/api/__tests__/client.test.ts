@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import { apiClient, checkServerHealth, loginToServer, ApiOfflineError, ApiError, SECURE_STORE_KEYS } from "../client";
+import { apiClient, checkServerHealth, loginToServer, ApiOfflineError, SECURE_STORE_KEYS } from "../client";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(),
@@ -47,17 +47,18 @@ describe("loginToServer", () => {
     (SecureStore.setItemAsync as jest.Mock).mockClear();
   });
 
-  it("stores the server URL and token and returns success on valid credentials", async () => {
+  it("stores tokens and returns success on valid credentials", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ data: { token: "jwt-token-123" } }),
+      json: async () => ({ data: { accessToken: "a", refreshToken: "r" }, error: null }),
     });
 
     const result = await loginToServer("http://192.168.1.100:3000", "user", "pass");
     expect(result).toEqual({ success: true });
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith(SECURE_STORE_KEYS.SERVER_URL, "http://192.168.1.100:3000");
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(SECURE_STORE_KEYS.TOKEN, "jwt-token-123");
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(SECURE_STORE_KEYS.ACCESS_TOKEN, "a");
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(SECURE_STORE_KEYS.REFRESH_TOKEN, "r");
   });
 
   it("returns invalid_credentials on a 401", async () => {
@@ -87,52 +88,17 @@ describe("apiClient", () => {
   it("injects the Authorization header from secure storage", async () => {
     (SecureStore.getItemAsync as jest.Mock).mockImplementation((key: string) => {
       if (key === SECURE_STORE_KEYS.SERVER_URL) return Promise.resolve("http://192.168.1.100:3000");
-      if (key === SECURE_STORE_KEYS.TOKEN) return Promise.resolve("token123");
+      if (key === SECURE_STORE_KEYS.ACCESS_TOKEN) return Promise.resolve("token123");
       return Promise.resolve(null);
     });
     mockFetch.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ docs: [], totalDocs: 0 }),
+      json: async () => ({ data: [], error: null }),
     });
 
     await apiClient.get("/api/recipes");
     const [, options] = mockFetch.mock.calls[0];
     expect(options.headers.Authorization).toBe("Bearer token123");
-  });
-
-  it("normalizes a Payload list response into {items, total}", async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue("http://192.168.1.100:3000");
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ docs: [{ id: 1, name: "Test" }], totalDocs: 1 }),
-    });
-
-    const result = await apiClient.get<{ items: unknown[]; total: number }>("/api/recipes");
-    expect(result).toEqual({ items: [{ id: 1, name: "Test" }], total: 1 });
-  });
-
-  it("normalizes a Payload create response by unwrapping .doc", async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue("http://192.168.1.100:3000");
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 201,
-      json: async () => ({ doc: { id: 1, name: "Test" }, message: "created" }),
-    });
-
-    const result = await apiClient.post<{ id: number; name: string }>("/api/recipes", { name: "Test" });
-    expect(result).toEqual({ id: 1, name: "Test" });
-  });
-
-  it("throws ApiError with the server's message on a non-ok response", async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockResolvedValue("http://192.168.1.100:3000");
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 403,
-      json: async () => ({ errors: [{ message: "You are not allowed to perform this action." }] }),
-    });
-
-    await expect(apiClient.get("/api/recipes")).rejects.toThrow(ApiError);
   });
 });

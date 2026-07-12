@@ -43,6 +43,20 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="chores/index"
+        options={{
+          title: "Chores",
+          tabBarIcon: ({ color, size }) => <Ionicons name="checkbox" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="rewards/index"
+        options={{
+          title: "Rewards",
+          tabBarIcon: ({ color, size }) => <Ionicons name="gift" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="settings/index"
         options={{
           title: "Settings",

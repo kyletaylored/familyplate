@@ -2,12 +2,8 @@ import * as SecureStore from "expo-secure-store";
 
 export const SECURE_STORE_KEYS = {
   SERVER_URL: "SERVER_URL",
-  // Single long-lived Bearer token from apps/cms's native
-  // POST /api/users/login (Payload's own local auth strategy) — replaces
-  // the old app's separate access/refresh token pair. The new backend
-  // (Payload CMS) has no refresh-token endpoint; a 401 just means "log in
-  // again," same as any expired-token API.
-  TOKEN: "TOKEN",
+  ACCESS_TOKEN: "ACCESS_TOKEN",
+  REFRESH_TOKEN: "REFRESH_TOKEN",
 } as const;
 
 const TIMEOUT_MS = 5000;
@@ -19,25 +15,17 @@ export class ApiOfflineError extends Error {
   }
 }
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
+export interface ApiEnvelope<T> {
+  data: T | null;
+  error: { code: string; message: string } | null;
 }
 
-// Payload's REST API doesn't use one uniform envelope — the shape differs
-// by operation: a list is `{docs, totalDocs, ...}`, a single document is
-// the bare object, a create is `{doc, message}`, an error is
-// `{errors:[{message}]}`. This normalizes all of them into one shape
-// call sites can rely on, so the old app's `{data, error}` call-site
-// pattern doesn't need to be re-learned from scratch at every screen.
+// Matches apps/server's paginated() response shape (lib/api/response.ts).
 export interface ApiList<T> {
   items: T[];
   total: number;
+  page: number;
+  limit: number;
 }
 
 async function getServerUrl(): Promise<string> {
@@ -46,24 +34,38 @@ async function getServerUrl(): Promise<string> {
   return url.replace(/\/$/, "");
 }
 
-function normalize<T>(json: unknown): T {
-  if (json && typeof json === "object") {
-    if ("errors" in json && Array.isArray((json as { errors: unknown }).errors)) {
-      const errors = (json as { errors: { message?: string }[] }).errors;
-      throw new ApiError(errors[0]?.message ?? "Request failed", 0);
-    }
-    if ("doc" in json) return (json as { doc: T }).doc;
-    if ("docs" in json && "totalDocs" in json) {
-      const list = json as { docs: T; totalDocs: number };
-      return { items: list.docs, total: list.totalDocs } as unknown as T;
-    }
+async function refreshTokens(): Promise<boolean> {
+  try {
+    const serverUrl = await getServerUrl();
+    const refreshToken = await SecureStore.getItemAsync(SECURE_STORE_KEYS.REFRESH_TOKEN);
+    if (!refreshToken) return false;
+
+    const res = await fetch(`${serverUrl}/api/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!res.ok) return false;
+
+    const json: ApiEnvelope<{ accessToken: string; refreshToken: string }> = await res.json();
+    if (!json.data) return false;
+
+    await SecureStore.setItemAsync(SECURE_STORE_KEYS.ACCESS_TOKEN, json.data.accessToken);
+    await SecureStore.setItemAsync(SECURE_STORE_KEYS.REFRESH_TOKEN, json.data.refreshToken);
+    return true;
+  } catch {
+    return false;
   }
-  return json as T;
 }
 
-async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+async function request<T>(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+  isRetry = false,
+): Promise<ApiEnvelope<T>> {
   const serverUrl = await getServerUrl();
-  const token = await SecureStore.getItemAsync(SECURE_STORE_KEYS.TOKEN);
+  const accessToken = await SecureStore.getItemAsync(SECURE_STORE_KEYS.ACCESS_TOKEN);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -73,24 +75,19 @@ async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: str
       method,
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
 
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      const message =
-        json && typeof json === "object" && "errors" in json
-          ? ((json as { errors: { message?: string }[] }).errors[0]?.message ?? "Request failed")
-          : "Request failed";
-      throw new ApiError(message, res.status);
+    if (res.status === 401 && !isRetry) {
+      const refreshed = await refreshTokens();
+      if (refreshed) return request<T>(method, path, body, true);
     }
 
-    return normalize<T>(json);
+    return (await res.json()) as ApiEnvelope<T>;
   } catch (e) {
-    if (e instanceof ApiError) throw e;
     if (e instanceof Error && e.name === "AbortError") {
       throw new ApiOfflineError("Request timed out");
     }
@@ -133,25 +130,21 @@ export async function loginToServer(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    // Payload's native login accepts either field per loginWithUsername's
-    // allowEmailLogin config — sending both lets the same form field work
-    // whether the household member typed their username or their email.
-    const res = await fetch(`${baseUrl}/api/users/login`, {
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, email: username, password }),
+      body: JSON.stringify({ username, password }),
       signal: controller.signal,
     });
     if (res.status === 401) return { success: false, error: "invalid_credentials" };
     if (!res.ok) return { success: false, error: "unreachable" };
 
-    // Payload's native login response is flat: {message, user, token, exp} —
-    // not wrapped in a {data} envelope like the old app's endpoints.
-    const json: { token?: string } = await res.json();
-    if (!json.token) return { success: false, error: "invalid_credentials" };
+    const json: ApiEnvelope<{ accessToken: string; refreshToken: string }> = await res.json();
+    if (!json.data) return { success: false, error: "invalid_credentials" };
 
     await SecureStore.setItemAsync(SECURE_STORE_KEYS.SERVER_URL, baseUrl);
-    await SecureStore.setItemAsync(SECURE_STORE_KEYS.TOKEN, json.token);
+    await SecureStore.setItemAsync(SECURE_STORE_KEYS.ACCESS_TOKEN, json.data.accessToken);
+    await SecureStore.setItemAsync(SECURE_STORE_KEYS.REFRESH_TOKEN, json.data.refreshToken);
     return { success: true };
   } catch {
     return { success: false, error: "unreachable" };

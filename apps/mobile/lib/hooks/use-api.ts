@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiClient, ApiError, ApiOfflineError } from "@/lib/api/client";
+import { apiClient, ApiOfflineError } from "@/lib/api/client";
 import { getCacheAge } from "@/lib/cache/local-cache";
 
 interface UseApiOptions<T> {
@@ -30,9 +30,13 @@ export function useApi<T>(path: string | null, options: UseApiOptions<T> = {}): 
     setError(null);
     try {
       const res = await apiClient.get<T>(path);
-      setData(res);
-      setOffline(false);
-      if (options.saveToCache) await options.saveToCache(res);
+      if (res.error) {
+        setError(res.error.message);
+      } else if (res.data !== null) {
+        setData(res.data);
+        setOffline(false);
+        if (options.saveToCache) await options.saveToCache(res.data);
+      }
     } catch (e) {
       if (e instanceof ApiOfflineError) {
         setOffline(true);
@@ -43,8 +47,6 @@ export function useApi<T>(path: string | null, options: UseApiOptions<T> = {}): 
         if (options.cacheKey) {
           setCacheAgeMs(await getCacheAge(options.cacheKey));
         }
-      } else if (e instanceof ApiError) {
-        setError(e.message);
       } else {
         setError(e instanceof Error ? e.message : "Unknown error");
       }

@@ -2,20 +2,8 @@ import { useEffect, useState } from "react";
 import { ScrollView, View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { apiClient, ApiList, SECURE_STORE_KEYS } from "@/lib/api/client";
-
-// Payload's shape for the family-members collection — not the same as
-// @home-cms/shared's FamilyMember (that type describes the old app's
-// Drizzle-shaped rows; the new backend's field names/types differ in
-// places, e.g. numeric id, isKid as a real boolean). A broader pass to
-// reconcile @home-cms/shared's types with the new backend is a
-// follow-up, not done as part of this screen's update.
-interface FamilyMember {
-  id: number;
-  name: string;
-  isKid: boolean;
-  avatarColor?: string | null;
-}
+import type { FamilyMember } from "@home-cms/shared";
+import { apiClient, SECURE_STORE_KEYS } from "@/lib/api/client";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -25,14 +13,15 @@ export default function SettingsScreen() {
   useEffect(() => {
     (async () => {
       setServerUrl(await SecureStore.getItemAsync(SECURE_STORE_KEYS.SERVER_URL));
-      const res = await apiClient.get<ApiList<FamilyMember>>("/api/family-members");
-      setMembers(res.items ?? []);
+      const res = await apiClient.get<FamilyMember[]>("/api/family-members");
+      setMembers(res.data ?? []);
     })();
   }, []);
 
   async function disconnect() {
     await SecureStore.deleteItemAsync(SECURE_STORE_KEYS.SERVER_URL);
-    await SecureStore.deleteItemAsync(SECURE_STORE_KEYS.TOKEN);
+    await SecureStore.deleteItemAsync(SECURE_STORE_KEYS.ACCESS_TOKEN);
+    await SecureStore.deleteItemAsync(SECURE_STORE_KEYS.REFRESH_TOKEN);
     router.replace("/connect");
   }
 
@@ -53,10 +42,10 @@ export default function SettingsScreen() {
             <View key={member.id} className="flex-row items-center gap-2">
               <View
                 className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: member.avatarColor }}
+                style={{ backgroundColor: member.avatarColor ?? "#6366f1" }}
               />
               <Text>{member.name}</Text>
-              {member.isKid && <Text className="text-xs text-gray-500">(kid)</Text>}
+              {member.isKid === 1 && <Text className="text-xs text-gray-500">(kid)</Text>}
             </View>
           ))}
         </View>

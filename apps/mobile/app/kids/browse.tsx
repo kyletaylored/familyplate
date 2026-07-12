@@ -162,6 +162,13 @@ export default function KidsBrowseScreen() {
         >
           <Text className="text-gray-500">My Picks</Text>
         </Pressable>
+        <Pressable
+          onPress={() => router.push("/kids/chores")}
+          className="flex-1 items-center py-4"
+          style={{ minHeight: 56 }}
+        >
+          <Text className="text-gray-500">Chores</Text>
+        </Pressable>
       </View>
     </View>
   );

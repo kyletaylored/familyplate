@@ -27,6 +27,38 @@ import {
   KidsPickSchema,
   CreateKidsPickSchema,
   KidsPickWithRecipeSchema,
+  ChoreSchema,
+  CreateChoreSchema,
+  UpdateChoreSchema,
+  ChoreAssignmentSchema,
+  CreateChoreAssignmentSchema,
+  UpdateChoreAssignmentSchema,
+  ChoreBoardItemSchema,
+  ChoreCompletionSchema,
+  CreateChoreCompletionSchema,
+  RewardSchema,
+  CreateRewardSchema,
+  UpdateRewardSchema,
+  BankTransactionSchema,
+  RedeemRewardRequestSchema,
+  CreatePayoutRequestSchema,
+  MemberBalanceSchema,
+  ListSchema,
+  CreateListSchema,
+  UpdateListSchema,
+  ListItemSchema,
+  CreateListItemSchema,
+  UpdateListItemSchema,
+  DigitizeEventRequestSchema,
+  DigitizedEventSchema,
+  CalendarEventSchema,
+  CreateCalendarEventSchema,
+  UpdateCalendarEventSchema,
+  TaskSchema,
+  CreateTaskSchema,
+  UpdateTaskSchema,
+  CalendarSyncConflictSchema,
+  UnifiedCalendarItemSchema,
   GenerateRecipeRequestSchema,
   GeneratedRecipeSchema,
   PexelsPhotoSchema,
@@ -59,6 +91,38 @@ export type UpdateFamilyMember = z.infer<typeof UpdateFamilyMemberSchema>;
 export type KidsPick = z.infer<typeof KidsPickSchema>;
 export type CreateKidsPick = z.infer<typeof CreateKidsPickSchema>;
 export type KidsPickWithRecipe = z.infer<typeof KidsPickWithRecipeSchema>;
+export type Chore = z.infer<typeof ChoreSchema>;
+export type CreateChore = z.infer<typeof CreateChoreSchema>;
+export type UpdateChore = z.infer<typeof UpdateChoreSchema>;
+export type ChoreAssignment = z.infer<typeof ChoreAssignmentSchema>;
+export type CreateChoreAssignment = z.infer<typeof CreateChoreAssignmentSchema>;
+export type UpdateChoreAssignment = z.infer<typeof UpdateChoreAssignmentSchema>;
+export type ChoreBoardItem = z.infer<typeof ChoreBoardItemSchema>;
+export type ChoreCompletion = z.infer<typeof ChoreCompletionSchema>;
+export type CreateChoreCompletion = z.infer<typeof CreateChoreCompletionSchema>;
+export type Reward = z.infer<typeof RewardSchema>;
+export type CreateReward = z.infer<typeof CreateRewardSchema>;
+export type UpdateReward = z.infer<typeof UpdateRewardSchema>;
+export type BankTransaction = z.infer<typeof BankTransactionSchema>;
+export type RedeemRewardRequest = z.infer<typeof RedeemRewardRequestSchema>;
+export type CreatePayoutRequest = z.infer<typeof CreatePayoutRequestSchema>;
+export type MemberBalance = z.infer<typeof MemberBalanceSchema>;
+export type List = z.infer<typeof ListSchema>;
+export type CreateList = z.infer<typeof CreateListSchema>;
+export type UpdateList = z.infer<typeof UpdateListSchema>;
+export type ListItem = z.infer<typeof ListItemSchema>;
+export type CreateListItem = z.infer<typeof CreateListItemSchema>;
+export type UpdateListItem = z.infer<typeof UpdateListItemSchema>;
+export type DigitizeEventRequest = z.infer<typeof DigitizeEventRequestSchema>;
+export type DigitizedEvent = z.infer<typeof DigitizedEventSchema>;
+export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
+export type CreateCalendarEvent = z.infer<typeof CreateCalendarEventSchema>;
+export type UpdateCalendarEvent = z.infer<typeof UpdateCalendarEventSchema>;
+export type Task = z.infer<typeof TaskSchema>;
+export type CreateTask = z.infer<typeof CreateTaskSchema>;
+export type UpdateTask = z.infer<typeof UpdateTaskSchema>;
+export type CalendarSyncConflict = z.infer<typeof CalendarSyncConflictSchema>;
+export type UnifiedCalendarItem = z.infer<typeof UnifiedCalendarItemSchema>;
 export type GenerateRecipeRequest = z.infer<typeof GenerateRecipeRequestSchema>;
 export type GeneratedRecipe = z.infer<typeof GeneratedRecipeSchema>;
 export type PexelsPhoto = z.infer<typeof PexelsPhotoSchema>;

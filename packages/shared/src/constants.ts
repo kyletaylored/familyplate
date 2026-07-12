@@ -91,3 +91,23 @@ export function complexityLevel(n: number): "low" | "medium" | "high" {
   if (n === 3) return "medium";
   return "high";
 }
+
+export const CHORE_RECURRENCES = ["once", "daily", "weekly"] as const;
+export type ChoreRecurrence = (typeof CHORE_RECURRENCES)[number];
+
+// Shared by chores' pointsValue/currencyValueCents split and rewards' costType,
+// so a chore or reward can be priced in either "bank."
+export const REWARD_CURRENCIES = ["points", "currency"] as const;
+export type RewardCurrency = (typeof REWARD_CURRENCIES)[number];
+
+export const BANK_TRANSACTION_TYPES = ["redemption", "payout", "adjustment"] as const;
+export type BankTransactionType = (typeof BANK_TRANSACTION_TYPES)[number];
+
+// A calendar_events row with sourceType=null is a standalone event (school
+// play, birthday) — chores are never represented here (see calendar_events'
+// schema comment), so this list only covers what actually syncs to Google.
+export const CALENDAR_SOURCE_TYPES = ["meal_plan_entry", "task"] as const;
+export type CalendarSourceType = (typeof CALENDAR_SOURCE_TYPES)[number];
+
+export const CALENDAR_SYNC_CONFLICT_SIDES = ["local", "google"] as const;
+export type CalendarSyncConflictSide = (typeof CALENDAR_SYNC_CONFLICT_SIDES)[number];

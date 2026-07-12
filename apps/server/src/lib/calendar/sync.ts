@@ -6,7 +6,7 @@ import { SETTING_KEYS } from "@/lib/db/schema";
 import { getGoogleOAuthCredentials } from "@/lib/auth/google-oauth-settings";
 import { aggregateShoppingList } from "@/lib/shopping/aggregate";
 
-async function getAccessTokenForUser(userId: string): Promise<string> {
+export async function getAccessTokenForUser(userId: string): Promise<string> {
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   if (!user?.googleRefreshToken) {
     throw new Error("CALENDAR_ERROR: Google account not linked");

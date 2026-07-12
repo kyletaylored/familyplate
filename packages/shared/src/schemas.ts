@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { INGREDIENT_CATEGORIES, MEAL_SLOTS } from "./constants";
+import {
+  INGREDIENT_CATEGORIES,
+  MEAL_SLOTS,
+  CHORE_RECURRENCES,
+  REWARD_CURRENCIES,
+  BANK_TRANSACTION_TYPES,
+  CALENDAR_SOURCE_TYPES,
+  CALENDAR_SYNC_CONFLICT_SIDES,
+} from "./constants";
 
 // Auth
 export const LoginRequestSchema = z.object({
@@ -208,6 +216,7 @@ export const FamilyMemberSchema = z.object({
   avatarColor: z.string(),
   icon: z.string().nullable(),
   userId: z.string().nullable(),
+  rewardPreference: z.enum(REWARD_CURRENCIES).nullable(),
   createdAt: z.string(),
   avoidances: z.array(AvoidanceSchema).optional(),
 });
@@ -216,6 +225,7 @@ export const CreateFamilyMemberSchema = z.object({
   isKid: z.number(),
   avatarColor: z.string().optional(),
   icon: z.string().optional(),
+  rewardPreference: z.enum(REWARD_CURRENCIES).optional(),
 });
 export const UpdateFamilyMemberSchema = CreateFamilyMemberSchema.partial();
 
@@ -239,6 +249,303 @@ export const KidsPickWithRecipeSchema = z.object({
   memberName: z.string(),
   recipe: RecipeSchema.nullable(),
 });
+
+// Chores — name/reward config only; who does it and on what schedule lives
+// on ChoreAssignmentSchema, since one chore can be assigned to multiple
+// people who each need their own schedule and completion history.
+export const ChoreSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  icon: z.string().nullable(),
+  pointsValue: z.number().nullable(),
+  currencyValueCents: z.number().nullable(),
+  active: z.number(),
+  createdByMemberId: z.string().nullable(),
+  createdAt: z.string(),
+  // Joined, included in GET responses:
+  assignments: z.array(z.lazy(() => ChoreAssignmentSchema)).optional(),
+});
+export const CreateChoreSchema = z
+  .object({
+    name: z.string().min(1),
+    icon: z.string().optional(),
+    pointsValue: z.number().int().min(0).optional(),
+    currencyValueCents: z.number().int().min(0).optional(),
+  })
+  .refine((data) => data.pointsValue != null || data.currencyValueCents != null, {
+    message: "A chore must offer at least one of pointsValue or currencyValueCents",
+  });
+export const UpdateChoreSchema = z.object({
+  name: z.string().min(1).optional(),
+  icon: z.string().optional(),
+  pointsValue: z.number().int().min(0).nullable().optional(),
+  currencyValueCents: z.number().int().min(0).nullable().optional(),
+  active: z.number().optional(),
+});
+
+// Chore assignments — the "who + when" for a chore.
+export const ChoreAssignmentSchema = z.object({
+  id: z.string(),
+  choreId: z.string(),
+  memberId: z.string(),
+  recurrence: z.enum(CHORE_RECURRENCES),
+  recurrenceDays: z.array(z.number().min(0).max(6)).nullable(), // 0=Mon..6=Sun, only meaningful when recurrence='weekly'
+  active: z.number(),
+  createdAt: z.string(),
+});
+export const CreateChoreAssignmentSchema = z.object({
+  memberId: z.string(),
+  recurrence: z.enum(CHORE_RECURRENCES).default("once"),
+  recurrenceDays: z.array(z.number().min(0).max(6)).optional(),
+});
+export const UpdateChoreAssignmentSchema = z.object({
+  recurrence: z.enum(CHORE_RECURRENCES).optional(),
+  recurrenceDays: z.array(z.number().min(0).max(6)).nullable().optional(),
+  active: z.number().optional(),
+});
+
+// The computed "chore board" — due-today resolution + completion status,
+// shared by the web Server Component page and GET /api/chores/board (which
+// mobile calls, since it has no server-side rendering of its own) so both
+// clients agree on what "due today" and "done" mean.
+export const ChoreBoardItemSchema = z.object({
+  chore: ChoreSchema,
+  assignmentId: z.string().nullable(),
+  memberId: z.string().nullable(), // null = open "Anyone" pool
+  recurrence: z.string(),
+  due: z.boolean(),
+  done: z.boolean(),
+});
+
+// Chore completions — append-only event log, mirrors meal_ratings/kids_picks
+// rather than a pre-generated set of occurrences.
+export const ChoreCompletionSchema = z.object({
+  id: z.string(),
+  choreId: z.string(),
+  completedByMemberId: z.string().nullable(),
+  completedOn: z.string(),
+  rewardType: z.enum(REWARD_CURRENCIES),
+  rewardAmount: z.number(),
+  createdAt: z.string(),
+});
+export const CreateChoreCompletionSchema = z.object({
+  memberId: z.string(),
+  completedOn: z.string().optional(), // ISO date, defaults to today server-side
+});
+
+// Rewards — the redeemable catalog.
+export const RewardSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  costType: z.enum(REWARD_CURRENCIES),
+  cost: z.number(),
+  icon: z.string().nullable(),
+  active: z.number(),
+  createdByMemberId: z.string().nullable(),
+  createdAt: z.string(),
+});
+export const CreateRewardSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  costType: z.enum(REWARD_CURRENCIES),
+  cost: z.number().int().min(1),
+  icon: z.string().optional(),
+});
+export const UpdateRewardSchema = CreateRewardSchema.partial().extend({
+  active: z.number().optional(),
+});
+
+// Bank — redemptions, payouts, and manual corrections. Balances themselves
+// are never stored; see MemberBalanceSchema for the computed-aggregate shape.
+export const BankTransactionSchema = z.object({
+  id: z.string(),
+  memberId: z.string().nullable(),
+  currency: z.enum(REWARD_CURRENCIES),
+  amount: z.number(), // negative for redemption/payout, positive for a correction
+  transactionType: z.enum(BANK_TRANSACTION_TYPES),
+  rewardId: z.string().nullable(),
+  note: z.string().nullable(),
+  recordedByMemberId: z.string().nullable(),
+  createdAt: z.string(),
+});
+// Redeeming a specific reward — always PIN-gated, since it's the "cash out"
+// action a kid could otherwise trigger unsupervised on the shared display.
+export const RedeemRewardRequestSchema = z.object({
+  memberId: z.string(),
+  pin: z.string().min(1),
+});
+// A manual payout (e.g. a parent hands over cash offline) or correction —
+// also PIN-gated for the same reason.
+export const CreatePayoutRequestSchema = z.object({
+  memberId: z.string(),
+  currency: z.enum(REWARD_CURRENCIES),
+  amount: z.number().int(), // signed; negative to deduct (payout), positive for a correction
+  note: z.string().optional(),
+  pin: z.string().min(1),
+});
+export const MemberBalanceSchema = z.object({
+  memberId: z.string(),
+  points: z.number(),
+  currencyCents: z.number(),
+});
+
+// General-purpose lists — deliberately separate from the computed weekly
+// shopping list (see the schema.ts comment on the `lists` table for why).
+export const ListSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  icon: z.string().nullable(),
+  active: z.number(),
+  createdByMemberId: z.string().nullable(),
+  createdAt: z.string(),
+  items: z.array(z.lazy(() => ListItemSchema)).optional(),
+});
+export const CreateListSchema = z.object({
+  name: z.string().min(1),
+  icon: z.string().optional(),
+});
+export const UpdateListSchema = z.object({
+  name: z.string().min(1).optional(),
+  icon: z.string().optional(),
+  active: z.number().optional(),
+});
+
+export const ListItemSchema = z.object({
+  id: z.string(),
+  listId: z.string(),
+  label: z.string(),
+  checked: z.number(),
+  sortOrder: z.number(),
+  addedByMemberId: z.string().nullable(),
+  createdAt: z.string(),
+});
+export const CreateListItemSchema = z.object({
+  label: z.string().min(1),
+});
+export const UpdateListItemSchema = z.object({
+  label: z.string().min(1).optional(),
+  checked: z.number().optional(),
+  sortOrder: z.number().optional(),
+});
+
+// Digitize-anything assistant — extract an event from a photo (e.g. a
+// school flyer) and/or pasted text, using the existing Gemini integration.
+// At least one of text/imageBase64 is required (enforced by .refine below).
+// The response is NOT auto-saved — it's shaped exactly like
+// CreateCalendarEventSchema so the client can show an editable confirm
+// step and POST it to /api/calendar-events unchanged, same
+// extract-then-confirm pattern already used for AI recipe generation.
+export const DigitizeEventRequestSchema = z
+  .object({
+    text: z.string().optional(),
+    imageBase64: z.string().optional(),
+    imageMimeType: z.string().optional(),
+  })
+  .refine((data) => Boolean(data.text?.trim()) || Boolean(data.imageBase64), {
+    message: "Provide text, an image, or both",
+  });
+export const DigitizedEventSchema = z.object({
+  title: z.string(),
+  description: z.string().nullable(),
+  location: z.string().nullable(),
+  startAt: z.string(),
+  endAt: z.string(),
+  allDay: z.boolean(),
+});
+
+// Calendar events — the Google-sync-aware surface (meals, tasks, and
+// standalone events). Chores are never represented here; the unified
+// calendar view merges this with a computed chore-occurrence overlay
+// client-side/server-side, not via this schema.
+export const CalendarEventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  location: z.string().nullable(),
+  startAt: z.string(),
+  endAt: z.string(),
+  allDay: z.number(),
+  sourceType: z.enum(CALENDAR_SOURCE_TYPES).nullable(),
+  sourceId: z.string().nullable(),
+  createdByMemberId: z.string().nullable(),
+  googleEventId: z.string().nullable(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export const CreateCalendarEventSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().optional(),
+  location: z.string().optional(),
+  startAt: z.string(),
+  endAt: z.string(),
+  allDay: z.number().optional(),
+});
+export const UpdateCalendarEventSchema = CreateCalendarEventSchema.partial();
+
+// Tasks — one-off, non-reward-bearing to-dos, distinct from chores.
+export const TaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  dueAt: z.string().nullable(),
+  assignedMemberId: z.string().nullable(),
+  completedAt: z.string().nullable(),
+  createdByMemberId: z.string().nullable(),
+  createdAt: z.string(),
+});
+export const CreateTaskSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().optional(),
+  dueAt: z.string().optional(),
+  assignedMemberId: z.string().optional(),
+});
+export const UpdateTaskSchema = z.object({
+  title: z.string().min(1).optional(),
+  description: z.string().optional(),
+  dueAt: z.string().nullable().optional(),
+  assignedMemberId: z.string().nullable().optional(),
+  completedAt: z.string().nullable().optional(), // set to mark complete/reopen
+});
+
+// Calendar sync conflicts — read-only audit log, no create/update schema.
+export const CalendarSyncConflictSchema = z.object({
+  id: z.string(),
+  calendarEventId: z.string(),
+  resolvedAt: z.string(),
+  keptSide: z.enum(CALENDAR_SYNC_CONFLICT_SIDES),
+  discardedSnapshot: z.object({
+    title: z.string(),
+    startAt: z.string(),
+    endAt: z.string(),
+  }),
+});
+
+// The merged calendar surface — GET /api/calendar/unified. Chores are
+// included as a computed overlay (kind: 'chore') even though they never
+// live in calendar_events or sync to Google; see that table's schema
+// comment for why.
+export const UnifiedCalendarItemSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("event"), id: z.string(), title: z.string(), date: z.string(), allDay: z.boolean() }),
+  z.object({
+    kind: z.literal("meal"),
+    id: z.string(),
+    title: z.string(),
+    date: z.string(),
+    mealSlot: z.string(),
+    recipeId: z.string(),
+  }),
+  z.object({ kind: z.literal("task"), id: z.string(), title: z.string(), date: z.string(), completed: z.boolean() }),
+  z.object({
+    kind: z.literal("chore"),
+    id: z.string(),
+    title: z.string(),
+    date: z.string(),
+    memberId: z.string().nullable(),
+    done: z.boolean(),
+  }),
+]);
 
 // AI generation
 export const GenerateRecipeRequestSchema = z.object({

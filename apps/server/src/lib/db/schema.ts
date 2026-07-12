@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(), // uuid
@@ -164,6 +164,7 @@ export const familyMembers = sqliteTable("family_members", {
   avatarColor: text("avatar_color").default("#6366f1"), // indigo default
   icon: text("icon"), // nullable emoji/short label
   userId: text("user_id").references(() => users.id, { onDelete: "set null" }), // nullable — set when this member has a login
+  rewardPreference: text("reward_preference"), // nullable — 'points' | 'currency', null defaults to 'points'
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
 
@@ -196,6 +197,268 @@ export const kidsPicks = sqliteTable(
   }),
 );
 
+// A chore is the "what" and its reward config — who does it and on what
+// schedule lives on chore_assignments, not here, since the same chore (e.g.
+// "Make bed") can be assigned to multiple people who each need their own
+// independent schedule and completion history.
+export const chores = sqliteTable("chores", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  icon: text("icon"), // nullable emoji/short label
+  // At least one of these two must be set (enforced in the Zod schema, not
+  // here) — a chore can offer points, currency, or both, so that the same
+  // chore can pay a points-preferring kid and a currency-preferring kid
+  // differently. See familyMembers.rewardPreference.
+  pointsValue: integer("points_value"),
+  currencyValueCents: integer("currency_value_cents"),
+  active: integer("active").notNull().default(1), // soft-disable, keeps completion history
+  createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+});
+
+// The "who + when": one row per (chore, member) pair, carrying that pair's
+// own recurrence — two people can share a chore on completely different
+// schedules. Zero assignment rows for a chore means it's open to anyone,
+// same as the old app's kids_picks pattern of attributing by memberId
+// without requiring a prior relationship row.
+export const choreAssignments = sqliteTable(
+  "chore_assignments",
+  {
+    id: text("id").primaryKey(),
+    choreId: text("chore_id")
+      .notNull()
+      .references(() => chores.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => familyMembers.id, { onDelete: "cascade" }), // this is the current roster, not history — cascades like member_avoidances
+    recurrence: text("recurrence").notNull().default("once"), // 'once' | 'daily' | 'weekly'
+    recurrenceDays: text("recurrence_days"), // JSON int[] (0=Mon..6=Sun), only used when recurrence='weekly'
+    active: integer("active").notNull().default(1), // pause without losing the schedule setup
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    uniqueAssignment: uniqueIndex("chore_assignments_unique").on(table.choreId, table.memberId),
+  }),
+);
+
+// Append-only event log — mirrors meal_ratings/kids_picks rather than a
+// pre-generated set of occurrences. rewardType/rewardAmount are snapshotted
+// at completion time (resolved from the completing member's
+// rewardPreference against the chore's offered pointsValue/
+// currencyValueCents) so editing a chore's reward later never rewrites
+// history.
+export const choreCompletions = sqliteTable(
+  "chore_completions",
+  {
+    id: text("id").primaryKey(),
+    choreId: text("chore_id")
+      .notNull()
+      .references(() => chores.id, { onDelete: "cascade" }),
+    completedByMemberId: text("completed_by_member_id").references(() => familyMembers.id, {
+      onDelete: "set null",
+    }), // nullable — preserves earning history if the member profile is later removed
+    completedOn: text("completed_on").notNull(), // ISO date
+    rewardType: text("reward_type").notNull(), // 'points' | 'currency'
+    rewardAmount: integer("reward_amount").notNull(), // points, or cents if currency
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    choreDayIdx: index("completions_chore_day_idx").on(table.choreId, table.completedOn),
+    memberIdx: index("completions_member_idx").on(table.completedByMemberId),
+  }),
+);
+
+// The redeemable catalog — a reward always costs one currency, drawn from
+// the same points/currency split as chores.
+export const rewards = sqliteTable("rewards", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  costType: text("cost_type").notNull(), // 'points' | 'currency'
+  cost: integer("cost").notNull(),
+  icon: text("icon"),
+  active: integer("active").notNull().default(1), // retire without losing redemption history
+  createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+});
+
+// The debit side of the bank. A member's balance is never stored — it's
+// SUM(chore_completions.rewardAmount) for that member/currency PLUS
+// SUM(bank_transactions.amount) for that member/currency, computed live the
+// same way getAvgRating does for recipes, so it can never drift from the
+// history that produced it. Covers redemptions (spend points/currency on a
+// reward), payouts (a parent hands over cash offline and records it here to
+// zero out that balance), and manual corrections.
+export const bankTransactions = sqliteTable("bank_transactions", {
+  id: text("id").primaryKey(),
+  // Nullable, not notNull() — onDelete: "set null" requires it, since SQLite
+  // enforces NOT NULL and ON DELETE SET NULL together inconsistently (the
+  // delete itself fails rather than nulling the column). Preserves the
+  // payout/redemption record as household history even if the profile is
+  // later removed.
+  memberId: text("member_id").references(() => familyMembers.id, { onDelete: "set null" }),
+  currency: text("currency").notNull(), // 'points' | 'currency'
+  amount: integer("amount").notNull(), // negative for redemption/payout, positive for a correction
+  transactionType: text("transaction_type").notNull(), // 'redemption' | 'payout' | 'adjustment'
+  rewardId: text("reward_id").references(() => rewards.id, { onDelete: "set null" }), // set only when transactionType='redemption'
+  note: text("note"),
+  recordedByMemberId: text("recorded_by_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }), // which adult processed this — PIN-gated at the API layer, not a role check
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+});
+
+// The Google-sync-aware calendar surface — meals, tasks, and standalone
+// events (school plays, birthdays). Chores are deliberately NOT represented
+// here: they never sync to Google (a parent's phone calendar shouldn't fill
+// up with "Make bed"), and the unified day/week view instead merges this
+// table with a computed chore-occurrence overlay at read time, the same way
+// PlannerGrid already computes which meal slot falls on which day from
+// mealPlanEntries.dayOfWeek.
+//
+// sourceType/sourceId is a polymorphic back-pointer generalizing the one
+// existing "optional link to one other table" precedent in this codebase,
+// bankTransactions.rewardId, from "one other table" to "one of several" —
+// there is no DB-level FK across a polymorphic pair, so referential
+// integrity for sourceId is an app-layer concern: each source table's
+// delete path must also null/soft-delete its calendar_events row, the same
+// trust boundary bankTransactions.rewardId already accepts.
+export const calendarEvents = sqliteTable(
+  "calendar_events",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    description: text("description"),
+    location: text("location"),
+    startAt: text("start_at").notNull(), // ISO datetime, UTC
+    endAt: text("end_at").notNull(),
+    allDay: integer("all_day").notNull().default(0), // 0|1
+    sourceType: text("source_type"), // null (standalone event) | 'meal_plan_entry' | 'task'
+    sourceId: text("source_id"), // joins the real row in the source table when sourceType is set
+    createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
+      onDelete: "set null",
+    }),
+    googleEventId: text("google_event_id"), // null until first pushed, or set when pulled from Google
+    googleUpdatedAt: text("google_updated_at"), // Google's own "updated" timestamp as of the last pull — the conflict-check comparator
+    deletedAt: text("deleted_at"), // soft delete — distinguishes a Google-side cancellation / pending local delete from "never existed" during conflict resolution
+    updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    sourceIdx: index("calendar_events_source_idx").on(table.sourceType, table.sourceId),
+    startIdx: index("calendar_events_start_idx").on(table.startAt),
+    // SQLite treats multiple NULLs as distinct in a unique index, so any
+    // number of not-yet-synced rows (googleEventId null) coexist fine.
+    googleEventIdx: uniqueIndex("calendar_events_google_event_idx").on(table.googleEventId),
+  }),
+);
+
+// A one-off, non-reward-bearing to-do — distinct from chores because chores
+// are inherently reward-bearing (see getBalance/resolveReward, which assume
+// every completion has a rewardType/rewardAmount) and gamified for kids;
+// tasks are the plain "pick up dry cleaning" adult-facing to-do, with no
+// ledger implications. No recurrence field for v1 (explicitly out of
+// scope) — add it later the way chore_assignments added recurrence, not
+// speculatively now.
+export const tasks = sqliteTable("tasks", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  dueAt: text("due_at"), // nullable ISO datetime — no due date means it just doesn't render on the calendar
+  assignedMemberId: text("assigned_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }),
+  completedAt: text("completed_at"), // nullable, null = open — no append-only ledger needed since there's no reward history to preserve
+  createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+});
+
+// Per (owner user, Google calendar) polling cursor for bidirectional sync.
+// Scoped to a user because googleRefreshToken lives on users, not
+// household-wide — whoever links Google Calendar first becomes the sync
+// owner (no separate settings UI for this in v1).
+export const googleCalendarSyncState = sqliteTable(
+  "google_calendar_sync_state",
+  {
+    id: text("id").primaryKey(),
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    googleCalendarId: text("google_calendar_id").notNull(), // matches settings.GCAL_CALENDAR_ID as of the last link
+    syncToken: text("sync_token"), // Google's incremental cursor; null forces a full sync
+    lastPolledAt: text("last_polled_at"),
+    lastFullSyncAt: text("last_full_sync_at"), // set whenever syncToken had to be rebuilt (410 Gone) — separate from lastPolledAt so repeated forced-full-syncs are visible for diagnosis
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    ownerCalendarUnique: uniqueIndex("gcal_sync_state_unique").on(
+      table.ownerUserId,
+      table.googleCalendarId,
+    ),
+  }),
+);
+
+// Small audit trail for last-write-wins sync conflicts — makes "where did my
+// edit go" debuggable instead of invisible when both sides changed an event
+// between polls.
+export const calendarSyncConflicts = sqliteTable("calendar_sync_conflicts", {
+  id: text("id").primaryKey(),
+  calendarEventId: text("calendar_event_id")
+    .notNull()
+    .references(() => calendarEvents.id, { onDelete: "cascade" }),
+  resolvedAt: text("resolved_at").default(sql`(datetime('now'))`),
+  keptSide: text("kept_side").notNull(), // 'local' | 'google'
+  discardedSnapshot: text("discarded_snapshot").notNull(), // JSON: {title, startAt, endAt} of the losing side, for debugging
+});
+
+// General-purpose lists (packing, wishlist, grocery extras, ...) —
+// deliberately kept SEPARATE from the computed weekly shopping list
+// (lib/shopping/aggregate.ts), not merged into one concept. The shopping
+// list's whole value is zero-maintenance: it's recomputed live from
+// meal-plan ingredients with no stored rows to go stale. Converting it to
+// stored list_items would mean reconciling live-computed ingredients
+// against manually-added extras and existing checked state every time the
+// meal plan changes — real complexity for a merge nobody asked for. A
+// household that wants a manual grocery-extras list can just create one of
+// these; "icon" (not a closed type enum) distinguishes kinds visually
+// (🛒/🧳/🎁), the same flexible-identifier pattern chores/rewards use.
+export const lists = sqliteTable("lists", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  icon: text("icon"),
+  active: integer("active").notNull().default(1), // archive without losing history
+  createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
+    onDelete: "set null",
+  }),
+  createdAt: text("created_at").default(sql`(datetime('now'))`),
+});
+
+export const listItems = sqliteTable(
+  "list_items",
+  {
+    id: text("id").primaryKey(),
+    listId: text("list_id")
+      .notNull()
+      .references(() => lists.id, { onDelete: "cascade" }), // an item is meaningless without its list
+    label: text("label").notNull(),
+    checked: integer("checked").notNull().default(0), // 0|1
+    sortOrder: integer("sort_order").notNull().default(0),
+    addedByMemberId: text("added_by_member_id").references(() => familyMembers.id, {
+      onDelete: "set null",
+    }),
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    listIdx: index("list_items_list_idx").on(table.listId),
+  }),
+);
+
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value"),
@@ -213,6 +476,19 @@ export type MealPlanEntry = typeof mealPlanEntries.$inferSelect;
 export type FamilyMember = typeof familyMembers.$inferSelect;
 export type MemberAvoidance = typeof memberAvoidances.$inferSelect;
 export type KidsPick = typeof kidsPicks.$inferSelect;
+export type Chore = typeof chores.$inferSelect;
+export type NewChore = typeof chores.$inferInsert;
+export type ChoreAssignment = typeof choreAssignments.$inferSelect;
+export type ChoreCompletion = typeof choreCompletions.$inferSelect;
+export type Reward = typeof rewards.$inferSelect;
+export type BankTransaction = typeof bankTransactions.$inferSelect;
+export type CalendarEvent = typeof calendarEvents.$inferSelect;
+export type NewCalendarEvent = typeof calendarEvents.$inferInsert;
+export type Task = typeof tasks.$inferSelect;
+export type GoogleCalendarSyncState = typeof googleCalendarSyncState.$inferSelect;
+export type CalendarSyncConflict = typeof calendarSyncConflicts.$inferSelect;
+export type List = typeof lists.$inferSelect;
+export type ListItem = typeof listItems.$inferSelect;
 
 export const SETTING_KEYS = {
   HOUSEHOLD_NAME: "household_name",
@@ -224,6 +500,7 @@ export const SETTING_KEYS = {
   GCAL_CALENDAR_ID: "gcal_calendar_id",
   GCAL_MEAL_TIME: "gcal_meal_time",
   GCAL_PREP_REMINDER_MINS: "gcal_prep_reminder_minutes",
+  HOUSEHOLD_TIMEZONE: "household_timezone", // IANA tz name, e.g. "America/Chicago" — sync.ts hardcoded UTC until this existed
   GEMINI_API_KEY_ENC: "gemini_api_key_encrypted",
   GEMINI_API_KEY_IV: "gemini_api_key_iv",
   PEXELS_API_KEY_ENC: "pexels_api_key_encrypted",
@@ -262,5 +539,6 @@ export const DEFAULT_SETTINGS: Array<{ key: string; value: string }> = [
   { key: SETTING_KEYS.GCAL_CALENDAR_ID, value: "primary" },
   { key: SETTING_KEYS.GCAL_MEAL_TIME, value: "18:30" },
   { key: SETTING_KEYS.GCAL_PREP_REMINDER_MINS, value: "30" },
+  { key: SETTING_KEYS.HOUSEHOLD_TIMEZONE, value: "UTC" },
   { key: SETTING_KEYS.SETUP_COMPLETE, value: "0" },
 ];

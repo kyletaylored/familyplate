@@ -1,0 +1,62 @@
+import { randomUUID } from "node:crypto";
+import { type NextRequest } from "next/server";
+import { eq } from "drizzle-orm";
+import { RedeemRewardRequestSchema } from "@home-cms/shared";
+import { requireAuth } from "@/lib/auth/middleware";
+import { verifyKidsModePin } from "@/lib/auth/kids-pin";
+import { db } from "@/lib/db/client";
+import { rewards, familyMembers, bankTransactions } from "@/lib/db/schema";
+import { getBalance } from "@/lib/chores/getBalance";
+import { ok, err } from "@/lib/api/response";
+import { ErrorCodes } from "@/lib/api/errors";
+
+// Cashing out is always PIN-gated — even a points-only reward still needs a
+// parent to actually hand over the treat/movie night, so the shared kiosk
+// session alone isn't enough (unlike marking a chore complete).
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const authResult = await requireAuth(request);
+  if (authResult instanceof Response) return authResult;
+
+  const reward = await db.query.rewards.findFirst({ where: eq(rewards.id, params.id) });
+  if (!reward) return err(ErrorCodes.NOT_FOUND, "Reward not found", 404);
+  if (!reward.active) return err(ErrorCodes.VALIDATION_ERROR, "This reward is retired", 400);
+
+  const body = await request.json().catch(() => null);
+  const parsed = RedeemRewardRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return err(ErrorCodes.VALIDATION_ERROR, parsed.error.message, 400);
+  }
+
+  const pinValid = await verifyKidsModePin(parsed.data.pin);
+  if (!pinValid) return err(ErrorCodes.FORBIDDEN, "Incorrect PIN", 403);
+
+  const member = await db.query.familyMembers.findFirst({
+    where: eq(familyMembers.id, parsed.data.memberId),
+  });
+  if (!member) return err(ErrorCodes.NOT_FOUND, "Family member not found", 404);
+
+  const balance = await getBalance(member.id);
+  const available = reward.costType === "points" ? balance.points : balance.currencyCents;
+  if (available < reward.cost) {
+    return err(ErrorCodes.VALIDATION_ERROR, "Not enough balance for this reward", 400);
+  }
+
+  const recordedByMember = await db.query.familyMembers.findFirst({
+    where: eq(familyMembers.userId, authResult.user.id),
+  });
+
+  const transaction = {
+    id: randomUUID(),
+    memberId: member.id,
+    currency: reward.costType,
+    amount: -reward.cost,
+    transactionType: "redemption" as const,
+    rewardId: reward.id,
+    note: null,
+    recordedByMemberId: recordedByMember?.id ?? null,
+  };
+  await db.insert(bankTransactions).values(transaction);
+
+  return ok(transaction, 201);
+}

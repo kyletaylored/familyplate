@@ -1,9 +1,7 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
-import bcrypt from "bcryptjs";
 import { requireAuth } from "@/lib/auth/middleware";
-import { getSetting } from "@/lib/db/settings";
-import { SETTING_KEYS } from "@/lib/db/schema";
+import { verifyKidsModePin } from "@/lib/auth/kids-pin";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
@@ -19,12 +17,6 @@ export async function POST(request: NextRequest) {
     return err(ErrorCodes.VALIDATION_ERROR, parsed.error.message, 400);
   }
 
-  const hash = await getSetting(SETTING_KEYS.KIDS_MODE_PIN_HASH);
-  if (!hash) {
-    // Do not reveal whether a PIN has been configured.
-    return ok({ valid: false });
-  }
-
-  const valid = await bcrypt.compare(parsed.data.pin, hash);
+  const valid = await verifyKidsModePin(parsed.data.pin);
   return ok({ valid });
 }

@@ -1,8 +1,24 @@
-.PHONY: dev build run mail mail-stop up down postal-up postal-init postal-down
+.PHONY: dev build run mail mail-stop up down postal-up postal-init postal-down demo demo-reset
 
 # Every app's dev server, in parallel (turbo run dev)
 dev:
 	pnpm dev
+
+# Demo mode — runs apps/server against a completely separate SQLite file
+# (apps/server/data/demo.db), migrated and seeded with a realistic household
+# (chores with completion history, rewards, a meal plan, calendar events,
+# tasks, notifications — see apps/server/src/lib/db/seed-demo.ts) on first
+# run. Never touches the real dev/production database, so it's safe to
+# click around destructively. Log in with username "demo" / password
+# "demo1234" (printed again by seed-demo.ts on every seed run).
+demo:
+	pnpm --filter server demo:migrate
+	pnpm --filter server demo:seed
+	pnpm --filter server demo:dev
+
+# Deletes the demo database so the next `make demo` starts from a fresh seed.
+demo-reset:
+	rm -f apps/server/data/demo.db apps/server/data/demo.db-shm apps/server/data/demo.db-wal
 
 # Maildev — catches every email the app sends (password reset, magic
 # links) instead of needing real SMTP creds during local dev. Web UI at

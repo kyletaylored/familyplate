@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { UpdateListSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { db } from "@/lib/db/client";
-import { lists, listItems } from "@/lib/db/schema";
+import { lists } from "@/lib/db/schema";
+import { getListWithItems } from "@/lib/lists/getListsWithItems";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
@@ -12,11 +13,10 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   const authResult = await requireAuth(request);
   if (authResult instanceof Response) return authResult;
 
-  const list = await db.query.lists.findFirst({ where: eq(lists.id, params.id) });
+  const list = await getListWithItems(params.id);
   if (!list) return err(ErrorCodes.NOT_FOUND, "List not found", 404);
 
-  const items = await db.select().from(listItems).where(eq(listItems.listId, params.id));
-  return ok({ ...list, items });
+  return ok(list);
 }
 
 export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {

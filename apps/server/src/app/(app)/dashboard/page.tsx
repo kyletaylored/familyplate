@@ -1,0 +1,15 @@
+import { requireUser } from "@/lib/auth/session";
+import { getDashboardData } from "@/lib/dashboard/getDashboardData";
+import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+
+export default async function DashboardPage() {
+  const user = await requireUser();
+  const data = await getDashboardData(user.id);
+
+  return (
+    <div className="mx-auto max-w-[1140px] space-y-6">
+      <h1 className="text-2xl font-bold">Home</h1>
+      <DashboardGrid {...data} />
+    </div>
+  );
+}

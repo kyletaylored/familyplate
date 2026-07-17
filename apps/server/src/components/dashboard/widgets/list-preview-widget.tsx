@@ -1,0 +1,119 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import type { getActiveListsWithItems } from "@/lib/lists/getListsWithItems";
+
+type ListWithItems = Awaited<ReturnType<typeof getActiveListsWithItems>>[number];
+
+// First real use of dashboard_layout_widgets.configJson — { listId }, set
+// via a picker shown right here rather than at add-time, so the widget
+// catalog entry stays generic ("List") and every list is a valid choice.
+// Checking an item off calls the same PATCH /api/lists/[id]/items/[itemId]
+// route the Lists page itself uses (lists-view.tsx) — real interactivity,
+// not a read-only preview.
+export function ListPreviewWidget({
+  widgetId,
+  configJson,
+  lists,
+}: {
+  widgetId: string;
+  configJson: string | null;
+  lists: ListWithItems[];
+}) {
+  const configuredListId = configJson ? (JSON.parse(configJson) as { listId?: string }).listId ?? null : null;
+  const [pendingListId, setPendingListId] = useState<string | null>(null);
+  const [checkedOverrides, setCheckedOverrides] = useState<Record<string, boolean>>({});
+
+  async function chooseList(listId: string) {
+    setPendingListId(listId);
+    await fetch(`/api/dashboard/layout/widgets/${encodeURIComponent(widgetId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ configJson: JSON.stringify({ listId }) }),
+    }).catch(() => {});
+  }
+
+  async function toggleItem(listId: string, itemId: string, checked: boolean) {
+    setCheckedOverrides((prev) => ({ ...prev, [itemId]: !checked }));
+    await fetch(`/api/lists/${listId}/items/${itemId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ checked: checked ? 0 : 1 }),
+    }).catch(() => {});
+  }
+
+  const effectiveListId = pendingListId ?? configuredListId;
+  const list = lists.find((l) => l.id === effectiveListId);
+
+  if (!effectiveListId || !list) {
+    return (
+      <Card className="h-full">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm text-muted-foreground">List</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {lists.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No lists yet — create one on the Lists page.</p>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">Choose a list to show here:</p>
+              <div className="flex flex-col gap-1">
+                {lists.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => chooseList(l.id)}
+                    className="rounded px-2 py-1.5 text-left text-sm hover:bg-secondary"
+                  >
+                    {l.icon ? `${l.icon} ` : ""}
+                    {l.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="h-full">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm text-muted-foreground">
+          {list.icon ? `${list.icon} ` : ""}
+          {list.name}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {list.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">This list is empty.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {list.items.map((item) => {
+              const checked = checkedOverrides[item.id] ?? item.checked === 1;
+              return (
+                <li key={item.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={() => toggleItem(list.id, item.id, checked)}
+                    aria-label={`Mark ${item.label} as ${checked ? "not done" : "done"}`}
+                  />
+                  <span className={`truncate ${checked ? "text-muted-foreground line-through" : ""}`}>
+                    {item.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Link href="/lists" className="inline-block text-xs font-medium text-primary underline">
+          Open lists
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}

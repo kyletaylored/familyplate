@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
     isKid: parsed.data.isKid,
     avatarColor: parsed.data.avatarColor ?? "#6366f1",
     icon: parsed.data.icon ?? null,
+    birthday: parsed.data.birthday ?? null,
   };
   await db.insert(familyMembers).values(member);
 

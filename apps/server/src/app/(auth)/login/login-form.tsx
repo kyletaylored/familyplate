@@ -26,7 +26,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       setError(result.error);
       return;
     }
-    router.push("/planner");
+    router.push("/dashboard");
   }
 
   return (

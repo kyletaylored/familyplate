@@ -1,0 +1,53 @@
+"use client";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { initials } from "@/lib/avatar-shared";
+import { formatPoints, formatCents } from "@/lib/format-currency";
+import { useUnits } from "@/lib/units/units-context";
+import type { MemberBalance } from "@home-cms/shared";
+
+const MEDALS = ["🥇", "🥈", "🥉"];
+
+// Distinct from family_balances (a flat per-member list) — this ranks by
+// points descending, the gamified chore-completion metric, with medal
+// styling for the top 3. Reuses the same balances data already fetched via
+// getBalance() for family_balances, just sorted differently.
+export function LeaderboardWidget({
+  members,
+  balances,
+}: {
+  members: Array<{ id: string; name: string; avatarColor: string | null }>;
+  balances: MemberBalance[];
+}) {
+  const { currency } = useUnits();
+  const ranked = members
+    .map((member) => ({ member, balance: balances.find((b) => b.memberId === member.id) }))
+    .sort((a, b) => (b.balance?.points ?? 0) - (a.balance?.points ?? 0));
+
+  return (
+    <Card className="h-full">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm text-muted-foreground">Rewards Leaderboard</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-2">
+          {ranked.map(({ member, balance }, i) => (
+            <li key={member.id} className="flex items-center gap-2 text-sm">
+              <span className="w-5 shrink-0 text-center text-sm">{MEDALS[i] ?? i + 1}</span>
+              <span
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                style={{ backgroundColor: member.avatarColor ?? "#6366f1" }}
+              >
+                {initials(member.name)}
+              </span>
+              <span className="truncate flex-1">{member.name}</span>
+              <span className="text-xs text-muted-foreground">
+                {formatPoints(balance?.points ?? 0)} pts · {formatCents(balance?.currencyCents ?? 0, currency)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}

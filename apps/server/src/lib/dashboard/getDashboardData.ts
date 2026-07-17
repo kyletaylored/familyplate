@@ -1,0 +1,93 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { familyMembers, dashboardLayouts, dashboardLayoutWidgets, dashboardWidgetDefinitions } from "@/lib/db/schema";
+import { getUnifiedRange } from "@/lib/calendar/getUnifiedRange";
+import { addDays, monthGridDates } from "@/lib/calendar/dateRange";
+import { getChoreBoard } from "@/lib/chores/getChoreBoard";
+import { getForecast } from "@/lib/weather/getForecast";
+import { getBalance } from "@/lib/chores/getBalance";
+import { getActiveListsWithItems } from "@/lib/lists/getListsWithItems";
+import { computeUpcomingBirthdays } from "@/lib/family/getUpcomingBirthdays";
+import type { MemberBalance } from "@home-cms/shared";
+import type { DashboardWidgetRow, DashboardCatalogEntry } from "@/components/dashboard/dashboard-grid";
+
+export interface DashboardData {
+  widgets: DashboardWidgetRow[];
+  catalog: DashboardCatalogEntry[];
+  calendarItems: Awaited<ReturnType<typeof getUnifiedRange>>;
+  monthItems: Awaited<ReturnType<typeof getUnifiedRange>> | null;
+  today: string;
+  choreBoard: Awaited<ReturnType<typeof getChoreBoard>>;
+  forecast: Awaited<ReturnType<typeof getForecast>>;
+  members: Array<{ id: string; name: string; avatarColor: string | null }>;
+  balances: MemberBalance[];
+  lists: Awaited<ReturnType<typeof getActiveListsWithItems>>;
+  birthdays: ReturnType<typeof computeUpcomingBirthdays>;
+}
+
+// Shared by /dashboard and any page rendered for a signed-in member with
+// kiosk mode on (kiosk mode reuses the same route, just with a trimmed nav
+// — see app/(app)/layout.tsx — rather than a separate dashboard-only page).
+export async function getDashboardData(userId: string): Promise<DashboardData> {
+  const member = await db.query.familyMembers.findFirst({ where: eq(familyMembers.userId, userId) });
+
+  const widgets = member
+    ? await (async () => {
+        const layout = await db.query.dashboardLayouts.findFirst({
+          where: eq(dashboardLayouts.memberId, member.id),
+        });
+        if (!layout) return [];
+        return db.query.dashboardLayoutWidgets.findMany({
+          where: eq(dashboardLayoutWidgets.layoutId, layout.id),
+          orderBy: (w, { asc }) => asc(w.sortOrder),
+        });
+      })()
+    : [];
+
+  const definitions = await db.select().from(dashboardWidgetDefinitions);
+  const catalog = definitions.map((d) => ({
+    id: d.id,
+    label: d.label,
+    defaultWidthCols: d.defaultWidthCols,
+    defaultHeightRows: d.defaultHeightRows,
+  }));
+
+  const allMembers = await db.select().from(familyMembers);
+
+  const today = new Date().toISOString().slice(0, 10);
+  // The month-calendar widget needs a full 6-week grid's worth of items —
+  // only fetch that wider range when the widget is actually on the layout,
+  // so members without it don't pay for the extra query.
+  const hasMonthWidget = widgets.some((w) => w.widgetDefinitionId === "calendar_month");
+  const monthDates = hasMonthWidget ? monthGridDates(today) : null;
+
+  const [rangeItems, monthRangeItems, choreBoard, forecast, balances, lists] = await Promise.all([
+    getUnifiedRange(today, addDays(today, 3)),
+    monthDates ? getUnifiedRange(monthDates[0], monthDates[monthDates.length - 1]) : Promise.resolve(null),
+    getChoreBoard(),
+    getForecast(),
+    Promise.all(allMembers.map((m) => getBalance(m.id))),
+    getActiveListsWithItems(),
+  ]);
+  // The calendar-summary widget is a quick glance at events/meals/tasks —
+  // chores get their own dedicated widget (and page), so they're excluded
+  // here the same way the main calendar's chore filter defaults to off.
+  const calendarItems = rangeItems.filter((item) => item.kind !== "chore");
+  const monthItems = monthRangeItems ? monthRangeItems.filter((item) => item.kind !== "chore") : null;
+
+  const birthdays = computeUpcomingBirthdays(allMembers, today);
+
+  return {
+    widgets,
+    catalog,
+    calendarItems,
+    monthItems,
+    today,
+    choreBoard,
+    forecast,
+    members: allMembers.map((m) => ({ id: m.id, name: m.name, avatarColor: m.avatarColor })),
+    balances,
+    lists,
+    birthdays,
+  };
+}

@@ -1,0 +1,70 @@
+import { OpenAPIRegistry, extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
+import { z } from "zod";
+
+extendZodWithOpenApi(z);
+
+export const registry = new OpenAPIRegistry();
+
+registry.registerComponent("securitySchemes", "bearerAuth", {
+  type: "http",
+  scheme: "bearer",
+  bearerFormat: "JWT",
+  description:
+    "Access token from POST /api/auth/login or POST /api/auth/refresh. The web app also sends " +
+    "this as an httpOnly `accessToken` cookie set on login, so same-origin browser requests work " +
+    "without an explicit header; the mobile app must always send it as `Authorization: Bearer`.",
+});
+
+export const bearerAuth = [{ bearerAuth: [] }];
+
+const ErrorSchema = z.object({
+  code: z.string().openapi({ example: "VALIDATION_ERROR" }),
+  message: z.string(),
+});
+
+// Every route in this codebase responds with the { data, error } envelope
+// from lib/api/response.ts — success responses null out `error`, failures
+// null out `data`. Model both shapes through this helper so every documented
+// response matches what the handler actually returns.
+export function envelope<T extends z.ZodType>(dataSchema: T) {
+  return z.object({
+    data: dataSchema.nullable(),
+    error: ErrorSchema.nullable(),
+  });
+}
+
+const errorBody = envelope(z.null());
+
+export function jsonBody<T extends z.ZodType>(schema: T, description = "Request body") {
+  return {
+    description,
+    content: { "application/json": { schema } },
+    required: true,
+  };
+}
+
+export function jsonResponse<T extends z.ZodType>(schema: T, description: string) {
+  return {
+    description,
+    content: { "application/json": { schema: envelope(schema) } },
+  };
+}
+
+export function errorResponse(description: string) {
+  return {
+    description,
+    content: { "application/json": { schema: errorBody } },
+  };
+}
+
+// Attach to an operation's `responses` alongside its 2xx entries. Every route
+// under requireAuth() can 401; every route gated by requireRole() can also
+// 403. Routes with a Zod body can 400. Add 404/409 per-operation as needed.
+export const commonErrors = {
+  400: errorResponse("Validation failed — see error.message for the Zod issue"),
+  401: errorResponse("Missing, expired, or invalid access token"),
+  403: errorResponse("Authenticated, but the account's role doesn't permit this action"),
+};
+
+export const notFound = errorResponse("No resource exists with the given id");
+export const conflict = errorResponse("The request conflicts with existing state");

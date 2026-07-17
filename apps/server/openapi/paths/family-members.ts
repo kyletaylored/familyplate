@@ -1,0 +1,179 @@
+import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
+import { z } from "zod";
+import {
+  CreateFamilyMemberSchema,
+  UpdateFamilyMemberSchema,
+  CreateAvoidanceSchema,
+  CreatePayoutRequestSchema,
+} from "@home-cms/shared";
+import { bearerAuth, commonErrors, jsonBody, jsonResponse, notFound } from "../common";
+import { Schemas } from "../components";
+
+// The shape every family-members list/create/update endpoint actually
+// returns: the raw family_members row plus its avoidances joined in —
+// mirrors the `{ ...member, avoidances }` spread done in each handler,
+// rather than relying on FamilyMemberSchema's `avoidances` being optional.
+const FamilyMemberWithAvoidancesSchema = Schemas.FamilyMember.extend({
+  avoidances: z.array(Schemas.Avoidance),
+});
+
+export function registerFamilyMemberPaths(registry: OpenAPIRegistry) {
+  registry.registerPath({
+    method: "get",
+    path: "/family-members",
+    tags: ["Family Members"],
+    summary: "List all family members",
+    description: "Each member includes its avoidances joined in.",
+    security: bearerAuth,
+    responses: {
+      200: jsonResponse(z.array(FamilyMemberWithAvoidancesSchema), "All family members"),
+      401: commonErrors[401],
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/family-members",
+    tags: ["Family Members"],
+    summary: "Create a family member (family_manager or admin only)",
+    security: bearerAuth,
+    request: { body: jsonBody(CreateFamilyMemberSchema) },
+    responses: {
+      201: jsonResponse(FamilyMemberWithAvoidancesSchema, "Created — avoidances is always [] at creation"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      403: commonErrors[403],
+    },
+  });
+
+  registry.registerPath({
+    method: "patch",
+    path: "/family-members/{id}",
+    tags: ["Family Members"],
+    summary: "Update a family member (family_manager or admin only)",
+    description: "All fields optional — only the fields present in the body are changed.",
+    security: bearerAuth,
+    request: {
+      params: z.object({ id: z.string() }),
+      body: jsonBody(UpdateFamilyMemberSchema),
+    },
+    responses: {
+      200: jsonResponse(FamilyMemberWithAvoidancesSchema, "Updated"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      403: commonErrors[403],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "delete",
+    path: "/family-members/{id}",
+    tags: ["Family Members"],
+    summary: "Delete a family member (family_manager or admin only)",
+    description:
+      "recipes.createdByMemberId and mealRatings.ratedByMemberId referencing this member are " +
+      "nulled out first (that content is kept, just unattributed) since those FKs lost their " +
+      "ON DELETE action via a later ALTER TABLE migration.",
+    security: bearerAuth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: jsonResponse(z.object({}), "Deleted"),
+      401: commonErrors[401],
+      403: commonErrors[403],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "get",
+    path: "/family-members/{id}/avoidances",
+    tags: ["Family Members"],
+    summary: "List a family member's food avoidances",
+    security: bearerAuth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: jsonResponse(z.array(Schemas.Avoidance), "The member's avoidances (empty array if none or if id doesn't exist)"),
+      401: commonErrors[401],
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/family-members/{id}/avoidances",
+    tags: ["Family Members"],
+    summary: "Add a food avoidance to a family member (family_manager or admin only)",
+    security: bearerAuth,
+    request: {
+      params: z.object({ id: z.string() }),
+      body: jsonBody(CreateAvoidanceSchema),
+    },
+    responses: {
+      201: jsonResponse(Schemas.Avoidance, "Created"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      403: commonErrors[403],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "delete",
+    path: "/family-members/{id}/avoidances/{avoidanceId}",
+    tags: ["Family Members"],
+    summary: "Remove a family member's food avoidance (family_manager or admin only)",
+    security: bearerAuth,
+    request: {
+      params: z.object({ id: z.string(), avoidanceId: z.string() }),
+    },
+    responses: {
+      200: jsonResponse(z.object({}), "Deleted"),
+      401: commonErrors[401],
+      403: commonErrors[403],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "get",
+    path: "/family-members/{id}/balance",
+    tags: ["Family Members"],
+    summary: "Get a family member's computed reward balance",
+    description:
+      "Points and currency balances are never stored — computed live as the sum of chore-completion " +
+      "reward amounts plus bank transactions (redemptions/payouts/corrections) for the member.",
+    security: bearerAuth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: jsonResponse(Schemas.MemberBalance, "Computed balance"),
+      401: commonErrors[401],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/family-members/{id}/payout",
+    tags: ["Family Members"],
+    summary: "Record a manual payout or balance correction (PIN-gated)",
+    description:
+      "Records a manual bank transaction — the offline-cash-payout case (hand the kid cash, then " +
+      "zero out their currency balance) and admin corrections. Requires the household's shared Kids " +
+      "Mode PIN in the body (see POST /auth/verify-pin, POST /settings/kids-pin), same as reward " +
+      "redemption — this is the spend side of the bank, not the earn side. `amount` is signed: " +
+      "negative records as transactionType \"payout\", positive as \"adjustment\". The body's " +
+      "`memberId` must match the `{id}` path segment.",
+    security: bearerAuth,
+    request: {
+      params: z.object({ id: z.string() }),
+      body: jsonBody(CreatePayoutRequestSchema),
+    },
+    responses: {
+      201: jsonResponse(Schemas.BankTransaction, "Recorded transaction"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      403: jsonResponse(z.null(), "Incorrect PIN"),
+      404: notFound,
+    },
+  });
+}

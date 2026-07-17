@@ -1,0 +1,39 @@
+import { OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
+import { registry } from "./common";
+import "./components";
+
+import { registerAuthPaths } from "./paths/auth";
+import { registerFamilyMemberPaths } from "./paths/family-members";
+import { registerRecipePaths } from "./paths/recipes";
+import { registerMealPlanPaths } from "./paths/meal-plans";
+import { registerChoreAndRewardPaths } from "./paths/chores-rewards";
+import { registerCalendarAndTaskPaths } from "./paths/calendar-tasks";
+import { registerMiscPaths } from "./paths/misc";
+import { registerDashboardPaths } from "./paths/dashboard";
+import { registerNotificationPaths } from "./paths/notifications";
+
+registerAuthPaths(registry);
+registerFamilyMemberPaths(registry);
+registerRecipePaths(registry);
+registerMealPlanPaths(registry);
+registerChoreAndRewardPaths(registry);
+registerCalendarAndTaskPaths(registry);
+registerMiscPaths(registry);
+registerDashboardPaths(registry);
+registerNotificationPaths(registry);
+
+export function generateOpenApiDocument() {
+  const generator = new OpenApiGeneratorV31(registry.definitions);
+  return generator.generateDocument({
+    openapi: "3.1.0",
+    info: {
+      title: "Home CMS API",
+      version: "0.0.1",
+      description:
+        "REST API for Home CMS, a self-hosted family-hub CMS (meal planning, chores, rewards, " +
+        "calendar, shopping lists). This spec is the authoritative source of truth for the API — " +
+        "see apps/server/CLAUDE.md for the policy on keeping it in sync with route handlers.",
+    },
+    servers: [{ url: "/api", description: "Same-origin, relative to the deployed server" }],
+  });
+}

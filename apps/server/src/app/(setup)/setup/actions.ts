@@ -4,10 +4,19 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db/client";
 import { users, familyMembers } from "@/lib/db/schema";
 import { SETTING_KEYS } from "@/lib/db/schema";
-import { setSetting } from "@/lib/db/settings";
+import { setSetting, isSetupComplete } from "@/lib/db/settings";
 import { hashPassword } from "@/lib/auth/password";
 
 export async function completeSetup(formData: FormData): Promise<void> {
+  // The real safety net against re-running the wizard against a live
+  // household — independent of the (setup)/setup/layout.tsx redirect guard,
+  // which only protects normal page navigation, not a form already loaded
+  // in a stale tab/cached page. Without this, resubmitting would insert a
+  // second admin user and silently overwrite the real household name.
+  if (await isSetupComplete()) {
+    throw new Error("Setup has already been completed for this household.");
+  }
+
   const householdName = String(formData.get("householdName") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
   const username = String(formData.get("username") ?? "").trim();

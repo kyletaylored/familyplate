@@ -1,0 +1,325 @@
+import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
+import { z } from "zod";
+import { CreateRecipeSchema, CreateMealRatingSchema, CreateCatalogItemSchema, CreateKidsPickSchema } from "@home-cms/shared";
+import { bearerAuth, commonErrors, errorResponse, jsonBody, jsonResponse, notFound } from "../common";
+import { Schemas } from "../components";
+
+// POST /recipes and PATCH /recipes/{id} accept a body richer than
+// CreateRecipeSchema/UpdateRecipeSchema alone — the route also takes the
+// recipe's components (sub-recipes/roles) and ingredient lines inline in the
+// same request, matching CreateRecipeBodySchema in recipes/route.ts.
+const RecipeComponentInputSchema = z.object({
+  role: z.string(),
+  label: z.string(),
+  swappable: z.boolean().optional(),
+  sortOrder: z.number().optional(),
+});
+const RecipeIngredientInputSchema = z.object({
+  catalogId: z.string(),
+  componentIndex: z.number().nullable().optional(),
+  quantity: z.string().nullable().optional(),
+  optional: z.boolean().optional(),
+});
+const CreateRecipeBodySchema = CreateRecipeSchema.extend({
+  components: z.array(RecipeComponentInputSchema).default([]),
+  ingredients: z.array(RecipeIngredientInputSchema).default([]),
+});
+
+const RecipeListQuerySchema = z.object({
+  search: z.string().optional().openapi({ description: "Substring match against recipe name" }),
+  cuisine: z.string().optional(),
+  complexity_min: z.string().optional().openapi({ description: "Integer 1-5, as a string query param" }),
+  complexity_max: z.string().optional().openapi({ description: "Integer 1-5, as a string query param" }),
+  kid_friendly: z.string().optional().openapi({ description: "\"0\" or \"1\"" }),
+  food_group: z.string().optional().openapi({ description: "Matches a single entry inside the stored foodGroups JSON array" }),
+  page: z.string().optional().openapi({ description: "Defaults to 1" }),
+  limit: z.string().optional().openapi({ description: "Defaults to 20, capped at 100" }),
+});
+
+function paginatedResponse<T extends z.ZodType>(itemSchema: T, description: string) {
+  return jsonResponse(
+    z.object({
+      items: z.array(itemSchema),
+      total: z.number(),
+      page: z.number(),
+      limit: z.number(),
+    }),
+    description,
+  );
+}
+
+// GET /recipes/{id} attaches components/ingredients/ratings + the computed
+// avgRating/avoidanceFlags fields already present (optionally) on
+// Schemas.Recipe — see serializeRecipe(recipe, { withComputed: false }) in
+// recipes/[id]/route.ts, which the handler then spreads and re-adds
+// avgRating/avoidanceFlags onto explicitly.
+const RecipeDetailSchema = Schemas.Recipe.extend({
+  components: z.array(Schemas.RecipeComponent),
+  ingredients: z.array(Schemas.Ingredient),
+  ratings: z.array(Schemas.MealRating),
+});
+
+// POST /recipes/{id}/ratings and POST /kids-picks both construct and return
+// the freshly-inserted row directly in JS (no DB round-trip re-read), so the
+// response is missing the `createdAt` column that the DB schema defines with
+// a default — omit it here so the documented response matches the actual
+// payload instead of the full stored-row shape.
+const RatingCreateResponseSchema = Schemas.MealRating.omit({ createdAt: true });
+const KidsPickCreateResponseSchema = Schemas.KidsPick.omit({ createdAt: true });
+
+export function registerRecipePaths(registry: OpenAPIRegistry) {
+  // --- Recipes ---------------------------------------------------------
+
+  registry.registerPath({
+    method: "get",
+    path: "/recipes",
+    tags: ["Recipes"],
+    summary: "List recipes",
+    description:
+      "Supports filtering (search/cuisine/complexity range/kid_friendly/food_group) and pagination. " +
+      "Each item includes computed avgRating and avoidanceFlags (based on all family members' " +
+      "avoidances, not scoped to any one member).",
+    security: bearerAuth,
+    request: { query: RecipeListQuerySchema },
+    responses: {
+      200: paginatedResponse(Schemas.Recipe, "Paginated recipe list"),
+      401: commonErrors[401],
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/recipes",
+    tags: ["Recipes"],
+    summary: "Create a recipe (family_manager+)",
+    description:
+      "createdByMemberId is derived server-side from the authenticated user's linked family_members " +
+      "row, never accepted from the client. Accepts components and ingredients inline alongside the " +
+      "core recipe fields.",
+    security: bearerAuth,
+    request: { body: jsonBody(CreateRecipeBodySchema) },
+    responses: {
+      201: jsonResponse(Schemas.Recipe, "Created"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      403: commonErrors[403],
+    },
+  });
+
+  registry.registerPath({
+    method: "get",
+    path: "/recipes/{id}",
+    tags: ["Recipes"],
+    summary: "Get a recipe with its components, ingredients, and ratings",
+    security: bearerAuth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: jsonResponse(RecipeDetailSchema, "Recipe detail"),
+      401: commonErrors[401],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "patch",
+    path: "/recipes/{id}",
+    tags: ["Recipes"],
+    summary: "Update a recipe (family_manager+)",
+    description:
+      "Partial update of core recipe fields only (see UpdateRecipeSchema) — components/ingredients " +
+      "are not editable through this route.",
+    security: bearerAuth,
+    request: {
+      params: z.object({ id: z.string() }),
+      body: jsonBody(Schemas.UpdateRecipe),
+    },
+    responses: {
+      200: jsonResponse(Schemas.Recipe, "Updated"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      403: commonErrors[403],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "delete",
+    path: "/recipes/{id}",
+    tags: ["Recipes"],
+    summary: "Delete a recipe (family_manager+)",
+    security: bearerAuth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: jsonResponse(z.object({}), "Deleted"),
+      401: commonErrors[401],
+      403: commonErrors[403],
+      404: notFound,
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/recipes/{id}/image",
+    tags: ["Recipes"],
+    summary: "Upload a recipe's photo (family_manager+)",
+    description:
+      "multipart/form-data, not JSON — field name `image`. JPEG/PNG/WebP only, 5MB max. Stored on " +
+      "disk next to the SQLite file (see lib/images/uploads.ts) and served back through " +
+      "/api/uploads/*, not Next static file serving. Sets the recipe's imageUrl to the new path.",
+    security: bearerAuth,
+    request: {
+      params: z.object({ id: z.string() }),
+      body: {
+        description: "Image file",
+        required: true,
+        content: {
+          "multipart/form-data": {
+            schema: z.object({
+              image: z.string().openapi({ format: "binary", description: "JPEG, PNG, or WebP, max 5MB" }),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: jsonResponse(z.object({ imageUrl: z.string() }), "Uploaded"),
+      400: errorResponse(
+        "Missing `image` field, unsupported content type, or file over 5MB (see error.message)",
+      ),
+      401: commonErrors[401],
+      403: commonErrors[403],
+      404: notFound,
+    },
+  });
+
+  // --- Ratings -----------------------------------------------------------
+
+  registry.registerPath({
+    method: "get",
+    path: "/recipes/{id}/ratings",
+    tags: ["Recipes"],
+    summary: "List a recipe's ratings",
+    security: bearerAuth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: jsonResponse(z.array(Schemas.MealRating), "Ratings for this recipe"),
+      401: commonErrors[401],
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/recipes/{id}/ratings",
+    tags: ["Recipes"],
+    summary: "Rate a cooked recipe",
+    description:
+      "Any authenticated household member can rate — no role restriction. Not upsert-by-uniqueness: " +
+      "repeated calls create additional rating rows (there's no unique constraint on " +
+      "recipeId+ratedByMemberId+cookedOn), which is what feeds avgRating on the recipe.",
+    security: bearerAuth,
+    request: {
+      params: z.object({ id: z.string() }),
+      body: jsonBody(CreateMealRatingSchema),
+    },
+    responses: {
+      201: jsonResponse(RatingCreateResponseSchema, "Created"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      404: notFound,
+    },
+  });
+
+  // --- Ingredient catalog --------------------------------------------------
+
+  registry.registerPath({
+    method: "get",
+    path: "/catalog",
+    tags: ["Catalog"],
+    summary: "Search the ingredient catalog",
+    description: "`search` is required (min 1 char after trim) — this route has no unfiltered listing mode.",
+    security: bearerAuth,
+    request: {
+      query: z.object({
+        search: z.string().min(1),
+        category: z.string().optional(),
+        limit: z.string().optional().openapi({ description: "Defaults to 20, capped at 100" }),
+      }),
+    },
+    responses: {
+      200: jsonResponse(z.array(Schemas.CatalogItem), "Matching catalog items"),
+      400: errorResponse("search is missing or empty"),
+      401: commonErrors[401],
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/catalog",
+    tags: ["Catalog"],
+    summary: "Add a custom ingredient to the catalog (family_manager+)",
+    description:
+      "Idempotent by normalized name: if an item with the same lowercased/trimmed name already " +
+      "exists, returns that existing item with 200 instead of creating a duplicate (isBuiltin: 0 " +
+      "items only originate here; seeded items have isBuiltin: 1).",
+    security: bearerAuth,
+    request: { body: jsonBody(CreateCatalogItemSchema) },
+    responses: {
+      200: jsonResponse(Schemas.CatalogItem, "Already existed — returning the existing item"),
+      201: jsonResponse(Schemas.CatalogItem, "Created"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+      403: commonErrors[403],
+    },
+  });
+
+  // --- Kids' picks ----------------------------------------------------------
+
+  registry.registerPath({
+    method: "get",
+    path: "/kids-picks",
+    tags: ["Kids Picks"],
+    summary: "List a week's kid-submitted recipe picks",
+    description: "`week_start` query param is required.",
+    security: bearerAuth,
+    request: { query: z.object({ week_start: z.string() }) },
+    responses: {
+      200: jsonResponse(z.array(Schemas.KidsPickWithRecipe), "Picks for the given week, with member name and full recipe joined in"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/kids-picks",
+    tags: ["Kids Picks"],
+    summary: "Submit a kid's recipe pick for a week",
+    description:
+      "Any authenticated household member can submit — no role restriction (kids mode typically " +
+      "drives this). Idempotent on (recipeId, memberId, weekStart): a duplicate call returns the " +
+      "existing pick with 200 rather than creating a second row.",
+    security: bearerAuth,
+    request: { body: jsonBody(CreateKidsPickSchema) },
+    responses: {
+      200: jsonResponse(KidsPickCreateResponseSchema, "Already existed — returning the existing pick"),
+      201: jsonResponse(KidsPickCreateResponseSchema, "Created"),
+      400: commonErrors[400],
+      401: commonErrors[401],
+    },
+  });
+
+  registry.registerPath({
+    method: "delete",
+    path: "/kids-picks/{id}",
+    tags: ["Kids Picks"],
+    summary: "Remove a kid's pick",
+    description: "Any authenticated household member can delete — no role restriction.",
+    security: bearerAuth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: jsonResponse(z.object({}), "Deleted"),
+      401: commonErrors[401],
+      404: notFound,
+    },
+  });
+}

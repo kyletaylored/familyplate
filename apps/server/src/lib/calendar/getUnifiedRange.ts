@@ -1,32 +1,11 @@
 import { and, gte, lte, inArray } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { calendarEvents, mealPlans, mealPlanEntries, recipes, tasks } from "@/lib/db/schema";
-import { getChoreBoard } from "@/lib/chores/getChoreBoard";
+import { projectChoreOccurrences } from "@/lib/calendar/projectChoreOccurrences";
+import { dateOnly, addDays } from "@/lib/calendar/dateRange";
 import type { UnifiedCalendarItem, MealEntryKind } from "@home-cms/shared";
 
 export type UnifiedItem = UnifiedCalendarItem;
-
-function dateOnly(iso: string): string {
-  return iso.slice(0, 10);
-}
-
-function addDays(dateStr: string, days: number): string {
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-function eachDate(start: string, end: string): string[] {
-  const dates: string[] = [];
-  let cur = start;
-  // Bounded by construction — callers pass a start/end already validated to
-  // be a sane range (a week or so), not user-controlled arbitrary spans.
-  while (cur <= end) {
-    dates.push(cur);
-    cur = addDays(cur, 1);
-  }
-  return dates;
-}
 
 // Merges calendar_events (standalone), meal_plan_entries (resolved to real
 // dates via weekStart + dayOfWeek), tasks (by dueAt), and chores (rendered
@@ -49,6 +28,7 @@ export async function getUnifiedRange(start: string, end: string): Promise<Unifi
       title: event.title,
       date: dateOnly(event.startAt),
       allDay: Boolean(event.allDay),
+      memberId: event.assignedMemberId,
     });
   }
 
@@ -105,35 +85,23 @@ export async function getUnifiedRange(start: string, end: string): Promise<Unifi
       title: task.title,
       date,
       completed: task.completedAt !== null,
+      memberId: task.assignedMemberId,
     });
   }
 
-  // Chores — projected onto each date in range from recurrence, never
-  // stored as calendar_events rows (deliberately excluded from Google sync
-  // per the plan). Reuses the same board-item shape's due/done logic,
-  // generalized from "today" to an arbitrary date.
-  const board = await getChoreBoard();
-  for (const date of eachDate(start, end)) {
-    for (const item of board) {
-      // getChoreBoard only computes "due today"/"done today" for the
-      // actual current date — for other dates in the range we need the
-      // assignment's raw recurrence re-evaluated against that date. Since
-      // getChoreBoard doesn't expose recurrenceDays directly, chores in a
-      // future/past-dated unified view are approximated to "due" only on
-      // today's date; a full per-date recurrence projection is follow-up
-      // work once a real week-view UI needs it (this project's day view
-      // ships first, see the plan's build sequencing).
-      if (date !== new Date().toISOString().slice(0, 10)) continue;
-      if (!item.due) continue;
-      items.push({
-        kind: "chore",
-        id: `${item.chore.id}:${item.memberId ?? "anyone"}`,
-        title: item.chore.name,
-        date,
-        memberId: item.memberId,
-        done: item.done,
-      });
-    }
+  // Chores — projected onto each date in range from each assignment's real
+  // recurrence (never stored as calendar_events rows — deliberately
+  // excluded from Google sync per the schema comment on calendarEvents).
+  const occurrences = await projectChoreOccurrences(start, end);
+  for (const occurrence of occurrences) {
+    items.push({
+      kind: "chore",
+      id: `${occurrence.chore.id}:${occurrence.memberId ?? "anyone"}:${occurrence.date}`,
+      title: occurrence.chore.name,
+      date: occurrence.date,
+      memberId: occurrence.memberId,
+      done: occurrence.done,
+    });
   }
 
   return items.sort((a, b) => a.date.localeCompare(b.date));

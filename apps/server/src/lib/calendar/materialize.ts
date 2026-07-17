@@ -3,6 +3,23 @@ import { and, eq, gte, lte, inArray } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { calendarEvents, mealPlans, mealPlanEntries, recipes, tasks } from "@/lib/db/schema";
 
+// The other half of the calendar_events.sourceType/sourceId contract
+// documented in DATA_MODEL.md: since that pointer has no DB-level FK, every
+// source table's delete path must call this to soft-delete its materialized
+// projection (mirrors the deletedAt convention already used everywhere else
+// calendar_events rows are removed, so syncEngine's push step still
+// propagates the deletion to Google for rows that were already synced).
+export async function deleteMaterializedCalendarEvents(
+  sourceType: "meal_plan_entry" | "task",
+  sourceId: string,
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db
+    .update(calendarEvents)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(and(eq(calendarEvents.sourceType, sourceType), eq(calendarEvents.sourceId, sourceId)));
+}
+
 function addDays(dateStr: string, days: number): string {
   const d = new Date(`${dateStr}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

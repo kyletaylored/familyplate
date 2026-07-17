@@ -1,37 +1,62 @@
 import { requireUser } from "@/lib/auth/session";
 import { getUnifiedRange } from "@/lib/calendar/getUnifiedRange";
-import { CalendarView } from "./calendar-view";
+import { addDays } from "@/lib/calendar/dateRange";
+import { db } from "@/lib/db/client";
+import { familyMembers } from "@/lib/db/schema";
+import type { CalendarViewKind } from "./types";
+import { CalendarShell } from "./calendar-shell";
 
-function currentWeekStart(): string {
-  const now = new Date();
-  const day = now.getUTCDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  const monday = new Date(now);
-  monday.setUTCDate(now.getUTCDate() + diff);
-  return monday.toISOString().slice(0, 10);
+function mondayOnOrBefore(date: string): string {
+  const isoWeekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(date, -isoWeekday);
 }
 
-function addDays(dateStr: string, days: number): string {
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+function rangeForView(view: CalendarViewKind, anchorDate: string): { start: string; end: string } {
+  if (view === "day") return { start: anchorDate, end: anchorDate };
+  if (view === "week") {
+    const weekStart = mondayOnOrBefore(anchorDate);
+    return { start: weekStart, end: addDays(weekStart, 6) };
+  }
+  if (view === "month") {
+    const anchor = new Date(`${anchorDate}T00:00:00Z`);
+    const firstOfMonth = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), 1));
+    const firstIso = firstOfMonth.toISOString().slice(0, 10);
+    const firstWeekday = (firstOfMonth.getUTCDay() + 6) % 7;
+    const gridStart = addDays(firstIso, -firstWeekday);
+    return { start: gridStart, end: addDays(gridStart, 41) };
+  }
+  return { start: anchorDate, end: addDays(anchorDate, 13) }; // agenda
 }
 
-export default async function CalendarPage() {
+const VALID_VIEWS: CalendarViewKind[] = ["day", "week", "month", "agenda"];
+
+export default async function CalendarPage(props: {
+  searchParams: Promise<{ view?: string; date?: string }>;
+}) {
+  const searchParams = await props.searchParams;
   await requireUser();
-  const weekStart = currentWeekStart();
-  const weekEnd = addDays(weekStart, 6);
-  const items = await getUnifiedRange(weekStart, weekEnd);
+
+  const view: CalendarViewKind = VALID_VIEWS.includes(searchParams.view as CalendarViewKind)
+    ? (searchParams.view as CalendarViewKind)
+    : "week";
+  const date = searchParams.date ?? new Date().toISOString().slice(0, 10);
+
+  const { start, end } = rangeForView(view, date);
+  const [items, members] = await Promise.all([
+    getUnifiedRange(start, end),
+    db.query.familyMembers.findMany({ columns: { id: true, name: true, avatarColor: true } }),
+  ]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold">Calendar</h1>
-        <p className="text-sm text-muted-foreground">
-          Meals, tasks, and events for the week, plus today&apos;s chores.
-        </p>
-      </div>
-      <CalendarView weekStart={weekStart} items={items} />
+    <div className="mx-auto max-w-[1140px] space-y-6">
+      <h1 className="text-2xl font-bold">Calendar</h1>
+      <CalendarShell
+        initialView={view}
+        initialDate={date}
+        initialItems={items}
+        members={members}
+        hasExplicitViewParam={searchParams.view !== undefined}
+      />
     </div>
   );
 }

@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
     sourceType: null,
     sourceId: null,
     createdByMemberId: creatorMember?.id ?? null,
+    assignedMemberId: parsed.data.assignedMemberId ?? null,
   };
   await db.insert(calendarEvents).values(event);
 

@@ -1,0 +1,206 @@
+# Data Model
+
+This document is the authoritative map of every table in `schema.ts`: what it's for, what's
+first-class vs. an attribute of something else, and how entities relate. Read this before adding a
+table or column — see the "Principles" section below and root `CLAUDE.md`'s "Data architecture is
+a first-class design concern" section for the process to follow.
+
+## Principles
+
+- **`users` vs `family_members` attribution.** `users` is login/auth only (username, password
+  hash, role, Google refresh token). `family_members` is the household roster (name, icon, avatar
+  color, avoidances, reward preference) and is the first-class identity almost every feature
+  attributes to. A `family_members` row optionally links to a `users` row via `userId` (nullable —
+  most `family_members` rows, i.e. kids, have no login). **When attributing "who did/owns X,"
+  reference `family_members.id`, never `users.id` directly** — the only tables that reference
+  `users.id` are auth-adjacent: `refresh_tokens`, `password_reset_tokens`,
+  `google_calendar_sync_state.ownerUserId` (scoped to a user because `googleRefreshToken` lives on
+  `users`), and `meal_plans.createdBy` (a pre-existing exception, not a pattern to repeat).
+- **Balances and ratings are computed live, never stored.** A member's points/currency balance is
+  always `SUM(chore_completions.rewardAmount) + SUM(bank_transactions.amount)`, computed at read
+  time — there is no `balance` column anywhere. A recipe's average rating is computed the same way
+  from `meal_ratings` rows. This avoids drift between a cached total and the ledger that produced
+  it; don't add a stored aggregate column as a "fast path" without a strong reason, since it
+  reintroduces exactly the class of bug this pattern avoids.
+- **The SQLite `ALTER TABLE` `ON DELETE` gotcha.** A column added to an existing table via `ALTER
+  TABLE ... ADD COLUMN ... REFERENCES ...` can silently fail to get its `ON DELETE` action
+  enforced — this codebase has been bitten by it once already. Every new FK, whether added via a
+  fresh `CREATE TABLE` or an `ALTER TABLE`, must be verified with a real delete-path test (delete
+  the referenced row, assert the referencing row's behavior actually matches what `schema.ts`
+  declares) before being considered done — not just eyeballed in the generated migration SQL.
+- **Prefer extending an existing table/relationship over inventing a parallel one.** E.g. don't add
+  a second "who did this" column when `family_members.id` attribution already exists on the table;
+  don't add a new join table when an existing one could carry an extra column instead.
+
+## Identity
+
+- **`users`** — login/auth identity only: `username`, `passwordHash`, `role` (`admin`|`member`),
+  optional `email`/`avatarUrl`/`googleRefreshToken`. Not referenced by feature data.
+- **`family_members`** — the household roster; the first-class identity for authorship/assignment
+  across the app. `avatarColor` (default `#6366f1`) and `icon` back every avatar rendering and the
+  chores page's per-person color-coding. `userId` (nullable) links to a login. `rewardPreference`
+  (`points`|`currency`, nullable) resolves which currency a chore completion pays out in. `birthday`
+  (nullable, `'MM-DD'`, no year — age isn't needed and this avoids storing DOB) powers the
+  dashboard's `birthdays` widget (`lib/family/getUpcomingBirthdays.ts`).
+- **`refresh_tokens`** / **`password_reset_tokens`** — session/reset-flow support for `users`.
+  Reset tokens are stored hashed (SHA-256) unlike refresh tokens, since reset links sit in email
+  inboxes indefinitely and a DB leak alone shouldn't be enough to replay one.
+
+## Recipes
+
+- **`recipes`** — first-class. `createdByMemberId` (nullable — AI-generated recipes have no human
+  author) attributes authorship to `family_members`.
+- **`ingredient_catalog`** — a shared, app-wide reference list of ingredient names (not
+  household-scoped). `nameNormalized` is the dedup key `member_avoidances` substring-matches
+  against.
+- **`recipe_components`** — sub-parts of a recipe (e.g. a swappable "protein" vs "glaze"), scoping
+  ingredients into logical groups; not a join table, an attribute of a recipe's structure.
+- **`ingredients`** — join table: **recipes ↔ ingredient_catalog**, optionally scoped to a
+  `recipe_components` row. Extra fields: `quantity` (free text, e.g. "2 cups"), `optional`.
+- **`meal_ratings`** — join table: **recipes ↔ family_members** (or generic "family" via the
+  `ratedBy` text field when no specific member is recorded). Extra fields: `rating` (1-5), `notes`,
+  `cookedOn`. Recipe average rating is computed live from this table (see Principles).
+- **`member_avoidances`** — join table: **family_members ↔ an ingredient-name substring** (NOT an
+  FK to `ingredient_catalog` — `avoidanceValue` is matched as a substring against
+  `nameNormalized`, deliberately looser than a foreign key so a partial term like "nuts" can match
+  many catalog entries). Extra fields: `reason`, `severity` (`dislike`|`avoid`).
+- **`kids_picks`** — join table: **recipes ↔ family_members**, scoped by `weekStart`. Records a
+  kid's pick for a given week.
+
+## Meal planning
+
+- **`meal_plans`** — one row per household week (`weekStart`), `createdBy` → `users.id` (the one
+  intentional exception to the family_members attribution rule, predating it).
+- **`meal_plan_entries`** — join table: **meal_plans ↔ recipes** (recipe optional — `entryKind`
+  `leftovers`/`freeform` entries have no recipe at all), plus a self-referencing
+  `leftoverSourceEntryId` recording which prior entry a leftovers entry came from (nullable even
+  for leftovers rows, since the source entry may later be deleted). Scoped to a `dayOfWeek` +
+  `mealSlot`.
+
+## Chores / gamification
+
+- **`chores`** — first-class: the "what" and its reward config (`pointsValue`,
+  `currencyValueCents` — **at least one must be set, enforced only in Zod, not the DB**; see Phase
+  0.2b for the CHECK-constraint hardening tracked separately). The "who and when" deliberately does
+  NOT live here — see `chore_assignments` — because the same chore (e.g. "Make bed") can be
+  assigned to multiple people, each needing an independent schedule and completion history.
+- **`chore_assignments`** — join table: **chores ↔ family_members**, one row per pair (unique
+  index on `(choreId, memberId)`), carrying that pair's own `recurrence`
+  (`once`|`daily`|`weekly`) and `recurrenceDays` (JSON int[], weekly only). A chore with zero
+  assignment rows is open to anyone. `active` pauses a schedule without losing its setup.
+- **`chore_completions`** — append-only event log (not a join table, and not a pre-generated set of
+  occurrences) of **chores ↔ family_members** completions. `rewardType`/`rewardAmount` are
+  snapshotted at completion time (resolved from the completing member's `rewardPreference` against
+  the chore's offered values), so a later edit to a chore's reward never rewrites history.
+- **`rewards`** — first-class: the redeemable catalog, priced in one currency (`costType`,
+  `cost`).
+- **`bank_transactions`** — the ledger's debit side: **family_members ↔ optionally rewards**, plus
+  a `recordedByMemberId` (which adult processed it). `memberId` is nullable despite being
+  conceptually always required — SQLite enforces `NOT NULL` + `ON DELETE SET NULL` together
+  inconsistently (the delete itself fails instead of nulling the column), so it can't be
+  `.notNull()`. Covers redemptions, payouts, and manual corrections; balances are always computed
+  live from this table + `chore_completions` (see Principles).
+
+## Calendar
+
+- **`calendar_events`** — the Google-sync-aware surface: meals, tasks, and standalone events.
+  **Chores are deliberately excluded** — they never sync to Google, and the unified day/week view
+  instead merges this table with a computed chore-occurrence overlay at read time.
+  `sourceType`/`sourceId` is a polymorphic back-pointer (`null` = standalone event, or
+  `'meal_plan_entry'`|`'task'`) generalizing the "optional link to one other table" precedent
+  already established by `bank_transactions.rewardId`. **There is no DB-level FK across this
+  polymorphic pair** — referential integrity for `sourceId` is an app-layer contract: every source
+  table's delete path must also null/soft-delete its `calendar_events` row.
+  `lib/calendar/materialize.ts` exports `deleteMaterializedCalendarEvents(sourceType, sourceId)`
+  for exactly this, called from both `DELETE /api/tasks/[id]` and
+  `DELETE /api/meal-plans/[planId]/entries/[id]` (covered by `materialize.test.ts`); any new
+  source type added to `sourceType` must call it from that table's own delete path too.
+  `deletedAt` is a soft delete distinguishing a
+  Google-side cancellation / pending local delete from "never existed" during conflict resolution.
+- **`tasks`** — first-class, one-off, non-reward-bearing to-dos (distinct from chores: chores are
+  inherently reward-bearing and gamified; tasks are the plain adult "pick up dry cleaning"
+  to-do with no ledger implications). No recurrence field in v1 — deferred, not speculatively
+  added, the same way `chore_assignments` added recurrence after chores already existed.
+- **`google_calendar_sync_state`** — one row per `(ownerUserId, googleCalendarId)`, the polling
+  cursor for bidirectional sync. Scoped to a `users` row (not household-wide) because
+  `googleRefreshToken` lives on `users` — whoever links Google Calendar first becomes the
+  household's sync owner; there's no UI to reassign this in v1.
+- **`calendar_sync_conflicts`** — audit trail of last-write-wins conflict resolutions against
+  `calendar_events`, recording which side (`local`|`google`) was kept and a snapshot of the
+  discarded side, so a surprising overwrite is debuggable instead of invisible.
+
+## Lists
+
+- **`lists`** / **`list_items`** — general-purpose, first-class lists (packing, wishlist, grocery
+  extras). **Deliberately separate from the computed weekly shopping list** — the shopping list has
+  no table at all; it's recomputed live from meal-plan ingredients in `lib/shopping/aggregate.ts`,
+  so it never goes stale and never needs reconciliation against manually-added items. A household
+  that wants a manual grocery-extras list just creates one of these instead. `icon` is a free-form
+  string (not a closed enum), the same flexible-identifier pattern chores/rewards use.
+
+## Dashboard
+
+- **`dashboard_widget_definitions`** — a static, seeded catalog of what widgets exist at all
+  (`calendar_summary`, `upcoming_chores`, `clock`, `weather`, `meal_preview`, `family_balances`,
+  `calendar_month`, `member_schedule`, `tasks_today`, `list_preview`, `birthdays`, `leaderboard`).
+  Not user-editable. `defaultWidthCols`/`defaultHeightRows` seed a newly-added widget instance's
+  initial grid size.
+- **`dashboard_layouts`** — one row per family member (unique on `(memberId, name)`), auto-provisioned
+  for every login-linked member at server boot (`lib/dashboard/provisionDefaultLayout.ts`, same
+  idempotent-backfill pattern as `backfillAdminFamilyMembers`). Kids/members with no login never get
+  one — there's no session to view a dashboard with.
+- **`dashboard_layout_widgets`** — join table: **dashboard_layouts ↔ dashboard_widget_definitions**,
+  carrying `gridX`/`gridY`/`widthCols`/`heightRows` (the real positioning signal, driving the
+  `react-grid-layout` grid in `dashboard-grid.tsx`) plus a derived `sortOrder` (`y * 1000 + x`,
+  recomputed on every layout save) used only by the non-interactive fallback rendering path (narrow
+  viewports, and a member with no real layout yet). `configJson` holds per-instance config — its
+  first real use is `list_preview`'s `{ listId }`, set via `PATCH /api/dashboard/layout/widgets/{id}`.
+  Deliberately three separate tables rather than one, so the grid columns could be added purely
+  additively (no schema migration needed when `react-grid-layout` was wired up) — that's exactly
+  what happened here.
+
+## Notifications
+
+- **`notifications`** — in-app bell-dropdown notifications only, no push infrastructure.
+  `memberId` is who the notification is **for**, not who triggered it. `type` is an open string
+  (not DB-constrained to an enum), matching the `lists.icon` precedent for extensibility as new
+  event types get added (currently `chore_completed`, `reward_redeemed`). `sourceType`/`sourceId`
+  is the same polymorphic-pointer pattern as `calendar_events` — no DB FK, app-layer only — used
+  purely so the UI can navigate to what the notification is about; nothing depends on it for
+  referential integrity the way `calendar_events`' materialization does. `readAt` nullable, null =
+  unread. Time-triggered notifications (task due, meal reminder) have no cron/scheduled-job
+  infrastructure to hook into yet, so they're **never persisted here** — `GET /api/notifications`
+  synthesizes them fresh on every request instead (see `lib/notifications/synthesizeDueSoon.ts`).
+- **`ui_preferences`** — per-member UI layout preferences, currently just `navOrientation`
+  (`auto` default — follows viewport orientation via CSS, portrait = bottom bar, landscape =
+  sidebar — or a forced `vertical`|`horizontal` override). `memberId` is both PK and FK (one row
+  per member, upserted). Kept separate from `calendar_view_preferences` since that table's
+  name/columns are calendar-specific — this is where future non-calendar per-member UI prefs
+  belong instead.
+
+## Settings
+
+- **`settings`** — a single key/value table (`SETTING_KEYS` constants + `DEFAULT_SETTINGS` seed
+  array at the bottom of `schema.ts`). Encrypted secrets (Gemini/Pexels API keys, Google OAuth
+  client credentials, SMTP password) are stored as `{KEY}_ENC`/`{KEY}_IV` pairs, encrypted via
+  `lib/crypto.ts`'s AES-256-GCM `encryptSecret`/`decryptSecret` helpers. Any new provider-style
+  secret should follow this exact ENC/IV pairing rather than inventing a new storage shape.
+
+## Known soft spots
+
+- `getUnifiedRange`'s chore-occurrence projection is a known approximation (chores only show as
+  "due" on the literal current date regardless of which calendar day they're rendered under) —
+  tracked as a Calendar-phase fix, not a data-model issue per se, but relevant here because it's a
+  read-time computation over `chore_assignments`/`chore_completions`, the same tables described
+  above.
+
+Already fixed, kept here as the record of what was hardened and how to verify it holds:
+
+- `chores.pointsValue`/`currencyValueCents` now has a DB-level
+  `CHECK (points_value IS NOT NULL OR currency_value_cents IS NOT NULL)` (previously Zod-only) —
+  see `drizzle/0010_chores_reward_check.sql` and `schema-hardening.test.ts`.
+- `ingredients.catalogId`'s FK now explicitly declares `onDelete: "restrict"` (previously relied on
+  SQLite's implicit default) — see `drizzle/0009_wandering_karen_page.sql` and
+  `schema-hardening.test.ts`.
+- The `calendar_events.sourceType/sourceId` cleanup contract above is now actually implemented for
+  both existing source types, not just documented — see `materialize.test.ts`.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import {
   INGREDIENT_CATEGORIES,
   MEAL_SLOTS,
@@ -246,6 +247,11 @@ export const CreateFamilyMemberSchema = z.object({
   avatarColor: z.string().optional(),
   icon: z.string().optional(),
   rewardPreference: z.enum(REWARD_CURRENCIES).optional(),
+  birthday: z
+    .string()
+    .regex(/^\d{2}-\d{2}$/, "Birthday must be MM-DD")
+    .nullable()
+    .optional(),
 });
 export const UpdateFamilyMemberSchema = CreateFamilyMemberSchema.partial();
 
@@ -489,6 +495,7 @@ export const CalendarEventSchema = z.object({
   sourceType: z.enum(CALENDAR_SOURCE_TYPES).nullable(),
   sourceId: z.string().nullable(),
   createdByMemberId: z.string().nullable(),
+  assignedMemberId: z.string().nullable(),
   googleEventId: z.string().nullable(),
   deletedAt: z.string().nullable(),
   createdAt: z.string(),
@@ -501,6 +508,7 @@ export const CreateCalendarEventSchema = z.object({
   startAt: z.string(),
   endAt: z.string(),
   allDay: z.number().optional(),
+  assignedMemberId: z.string().nullable().optional(),
 });
 export const UpdateCalendarEventSchema = CreateCalendarEventSchema.partial();
 
@@ -542,12 +550,79 @@ export const CalendarSyncConflictSchema = z.object({
   }),
 });
 
+// One row per family member — which calendar view they land on and which
+// item kinds show by default (booleans, not 0/1, at the API boundary; the
+// DB stores 0/1 integers per SQLite convention, mapped in the db helper).
+export const CalendarViewPreferenceSchema = z.object({
+  id: z.string(),
+  memberId: z.string(),
+  defaultView: z.enum(["day", "week", "month", "agenda"]),
+  filterEvents: z.boolean(),
+  filterMeals: z.boolean(),
+  filterTasks: z.boolean(),
+  filterChores: z.boolean(),
+  updatedAt: z.string().nullable(),
+});
+export const UpdateCalendarViewPreferenceSchema = z.object({
+  defaultView: z.enum(["day", "week", "month", "agenda"]).optional(),
+  filterEvents: z.boolean().optional(),
+  filterMeals: z.boolean().optional(),
+  filterTasks: z.boolean().optional(),
+  filterChores: z.boolean().optional(),
+});
+
+// A persisted notification (chore_completed, reward_redeemed, ...) or a
+// synthesized, never-stored one (task_due — id prefixed "task-due:", see
+// synthesizeDueSoonNotifications) — GET /api/notifications returns both
+// merged, indistinguishable except by id shape.
+export const NotificationSchema = z.object({
+  id: z.string(),
+  memberId: z.string(),
+  type: z.string(),
+  title: z.string(),
+  body: z.string().nullable(),
+  linkHref: z.string().nullable(),
+  readAt: z.string().nullable(),
+  createdAt: z.string().nullable(),
+});
+
+export const NavOrientationSchema = z.object({
+  navOrientation: z.enum(["auto", "vertical", "horizontal"]),
+});
+
+export const DashboardWidgetLayoutEntrySchema = z.object({
+  id: z.string(),
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  w: z.number().int().min(1),
+  h: z.number().int().min(1),
+});
+export const ReorderDashboardWidgetsRequestSchema = z.object({
+  layout: z.array(DashboardWidgetLayoutEntrySchema).min(1),
+});
+export const AddDashboardWidgetRequestSchema = z.object({
+  widgetDefinitionId: z.string().min(1),
+});
+export const UpdateDashboardWidgetConfigRequestSchema = z.object({
+  // Raw JSON string, stored as-is in dashboard_layout_widgets.configJson —
+  // each widget type owns its own config shape (e.g. list_preview's
+  // { listId }), so this stays a passthrough rather than a per-type union.
+  configJson: z.string().nullable(),
+});
+
 // The merged calendar surface — GET /api/calendar/unified. Chores are
 // included as a computed overlay (kind: 'chore') even though they never
 // live in calendar_events or sync to Google; see that table's schema
 // comment for why.
 export const UnifiedCalendarItemSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("event"), id: z.string(), title: z.string(), date: z.string(), allDay: z.boolean() }),
+  z.object({
+    kind: z.literal("event"),
+    id: z.string(),
+    title: z.string(),
+    date: z.string(),
+    allDay: z.boolean(),
+    memberId: z.string().nullable(),
+  }),
   z.object({
     kind: z.literal("meal"),
     id: z.string(),
@@ -557,7 +632,14 @@ export const UnifiedCalendarItemSchema = z.discriminatedUnion("kind", [
     recipeId: z.string().nullable(),
     entryKind: z.enum(MEAL_ENTRY_KINDS),
   }),
-  z.object({ kind: z.literal("task"), id: z.string(), title: z.string(), date: z.string(), completed: z.boolean() }),
+  z.object({
+    kind: z.literal("task"),
+    id: z.string(),
+    title: z.string(),
+    date: z.string(),
+    completed: z.boolean(),
+    memberId: z.string().nullable(),
+  }),
   z.object({
     kind: z.literal("chore"),
     id: z.string(),
@@ -601,6 +683,15 @@ export const GeneratedRecipeSchema = z.object({
 export const UpdateSettingsSchema = z.record(z.string(), z.string());
 export const GeminiKeyRequestSchema = z.object({
   apiKey: z.string().min(1),
+});
+export const OpenAIKeyRequestSchema = z.object({
+  apiKey: z.string().min(1),
+});
+export const AnthropicKeyRequestSchema = z.object({
+  apiKey: z.string().min(1),
+});
+export const ActiveAiProviderRequestSchema = z.object({
+  provider: z.enum(["gemini", "openai", "anthropic"]),
 });
 export const PexelsKeyRequestSchema = z.object({
   apiKey: z.string().min(1),

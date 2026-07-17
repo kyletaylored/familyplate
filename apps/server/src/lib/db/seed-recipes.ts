@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { eq } from "drizzle-orm";
 import { db } from "./client";
 import {
@@ -958,6 +959,6 @@ export async function seedRecipes() {
   }
 }
 
-if (require.main === module) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   seedRecipes().then(() => process.exit(0));
 }

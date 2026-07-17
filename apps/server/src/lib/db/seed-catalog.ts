@@ -1,7 +1,32 @@
 import { randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import { eq } from "drizzle-orm";
 import { db } from "./client";
-import { ingredientCatalog } from "./schema";
+import { ingredientCatalog, dashboardWidgetDefinitions } from "./schema";
 import type { IngredientCategory } from "@home-cms/shared";
+
+// The full widget catalog — every widget type a member can add to their
+// dashboard. DEFAULT_DASHBOARD_WIDGET_IDS below (not this whole list) is
+// what a brand-new member's layout is auto-provisioned with; the rest are
+// available through the dashboard's "Add widget" picker.
+export const DASHBOARD_WIDGET_DEFINITIONS = [
+  { id: "calendar_summary", label: "Today & Upcoming", defaultWidthCols: 2, defaultHeightRows: 2 },
+  { id: "upcoming_chores", label: "Chores Due Today", defaultWidthCols: 1, defaultHeightRows: 1 },
+  { id: "clock", label: "Clock", defaultWidthCols: 1, defaultHeightRows: 1 },
+  { id: "weather", label: "Weather", defaultWidthCols: 1, defaultHeightRows: 1 },
+  { id: "meal_preview", label: "Today's Meals", defaultWidthCols: 1, defaultHeightRows: 2 },
+  { id: "family_balances", label: "Family Balances", defaultWidthCols: 2, defaultHeightRows: 2 },
+  { id: "calendar_month", label: "Month Calendar", defaultWidthCols: 2, defaultHeightRows: 2 },
+  { id: "member_schedule", label: "Today by Person", defaultWidthCols: 4, defaultHeightRows: 2 },
+  { id: "tasks_today", label: "Tasks", defaultWidthCols: 1, defaultHeightRows: 2 },
+  { id: "list_preview", label: "List", defaultWidthCols: 1, defaultHeightRows: 2 },
+  { id: "birthdays", label: "Upcoming Birthdays", defaultWidthCols: 1, defaultHeightRows: 2 },
+  { id: "leaderboard", label: "Rewards Leaderboard", defaultWidthCols: 1, defaultHeightRows: 2 },
+] as const;
+
+// New members' auto-provisioned starting layout (lib/dashboard/
+// provisionDefaultLayout.ts) — a subset of the full catalog above.
+export const DEFAULT_DASHBOARD_WIDGET_IDS = ["calendar_summary", "upcoming_chores", "clock", "weather"] as const;
 
 interface CatalogSeedItem {
   name: string;
@@ -297,6 +322,50 @@ export async function seedCatalog() {
   console.log(`Seeded ${items.length} ingredient catalog items.`);
 }
 
-if (require.main === module) {
+// Per-row idempotent (not "skip if any row exists") so that adding a new
+// widget type to the catalog later — like meal_preview/family_balances —
+// actually reaches already-seeded installs the next time this runs, rather
+// than being silently skipped forever because the table wasn't empty.
+// Also backfills label/width/height on existing rows, since those are
+// catalog metadata (not user data) and should track code changes — e.g.
+// this file widening calendar_summary from 2x1 to 2x2 for react-grid-layout.
+export async function seedDashboardWidgetDefinitions() {
+  const existing = await db.select().from(dashboardWidgetDefinitions);
+  const existingById = new Map(existing.map((row) => [row.id, row]));
+
+  let inserted = 0;
+  let updated = 0;
+  for (const widget of DASHBOARD_WIDGET_DEFINITIONS) {
+    const current = existingById.get(widget.id);
+    if (!current) {
+      await db.insert(dashboardWidgetDefinitions).values(widget);
+      inserted++;
+      continue;
+    }
+    if (
+      current.label !== widget.label ||
+      current.defaultWidthCols !== widget.defaultWidthCols ||
+      current.defaultHeightRows !== widget.defaultHeightRows
+    ) {
+      await db
+        .update(dashboardWidgetDefinitions)
+        .set({
+          label: widget.label,
+          defaultWidthCols: widget.defaultWidthCols,
+          defaultHeightRows: widget.defaultHeightRows,
+        })
+        .where(eq(dashboardWidgetDefinitions.id, widget.id));
+      updated++;
+    }
+  }
+
+  if (inserted > 0 || updated > 0) {
+    console.log(`Seeded ${inserted} new dashboard widget definition(s), updated ${updated} existing.`);
+  } else {
+    console.log("Dashboard widget definitions already seeded, skipping.");
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   seedCatalog().then(() => process.exit(0));
 }

@@ -58,6 +58,8 @@ import {
   CreateTaskSchema,
   UpdateTaskSchema,
   CalendarSyncConflictSchema,
+  CalendarViewPreferenceSchema,
+  UpdateCalendarViewPreferenceSchema,
   UnifiedCalendarItemSchema,
   GenerateRecipeRequestSchema,
   GeneratedRecipeSchema,
@@ -122,6 +124,8 @@ export type Task = z.infer<typeof TaskSchema>;
 export type CreateTask = z.infer<typeof CreateTaskSchema>;
 export type UpdateTask = z.infer<typeof UpdateTaskSchema>;
 export type CalendarSyncConflict = z.infer<typeof CalendarSyncConflictSchema>;
+export type CalendarViewPreference = z.infer<typeof CalendarViewPreferenceSchema>;
+export type UpdateCalendarViewPreferenceRequest = z.infer<typeof UpdateCalendarViewPreferenceSchema>;
 export type UnifiedCalendarItem = z.infer<typeof UnifiedCalendarItemSchema>;
 export type GenerateRecipeRequest = z.infer<typeof GenerateRecipeRequestSchema>;
 export type GeneratedRecipe = z.infer<typeof GeneratedRecipeSchema>;

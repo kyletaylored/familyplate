@@ -11,13 +11,33 @@ Next.js 16 (React 19) App Router server: web UI + REST API + SQLite/Drizzle data
 - `src/lib/api/**` — response envelope helpers, error codes
 - `src/lib/planner/`, `src/lib/shopping/`, `src/lib/recipes/`, `src/lib/ai/`, `src/lib/calendar/` — business logic
 - `src/components/**` — shared React components (see `/project:web`)
+- `openapi/**` — OpenAPI 3.1 spec, generated from the same `@home-cms/shared` Zod schemas the
+  routes validate against; the project's authoritative API contract (see root `CLAUDE.md` rule 9).
+  `openapi/common.ts` has the shared helpers (envelope wrapper, auth security scheme, error
+  responses), `openapi/components.ts` auto-registers every shared Zod schema as a named component
+  (`Schemas.X`), `openapi/paths/*.ts` hold one `register<Domain>Paths(registry)` function per
+  resource group, and `openapi/registry.ts` wires them all together and exports
+  `generateOpenApiDocument()`. `pnpm --filter server openapi:generate` writes
+  `openapi/openapi.json`/`openapi.yaml`; `GET /api/openapi.json` serves that checked-in
+  `openapi.json` directly (a static import, compiled into the route's bundle) rather than calling
+  `generateOpenApiDocument()` at request time — Next's build-time bundling of that route resolves a
+  second, separate `zod` module instance from the one `openapi/common.ts` extends via
+  `extendZodWithOpenApi`, so calling the live generator inside that route crashes `next build`
+  (`z.ZodType#openapi() is not a function`) even though the exact same generator code runs fine via
+  `openapi:generate`'s plain `tsx` execution. This makes `openapi:generate` the only thing that
+  actually re-runs the Zod-based generator — regenerate and commit it in the same change as any
+  route update, per rule 9 below; the live endpoint will silently keep serving the stale file
+  otherwise.
 
 ## Rules
 
 - All routes under `/api/` require `Authorization: Bearer {accessToken}` except `/api/auth/*`,
-  `/api/health`, `/api/google-auth/*` (OAuth redirects), and `/api/uploads/*` (public images)
+  `/api/health`, `/api/google-auth/*` (OAuth redirects), `/api/uploads/*` (public images), and
+  `/api/openapi.json` (the spec itself)
 - Every API response uses the `{ data, error }` envelope
 - Server Components by default; `'use client'` only when interactivity requires it
 - Import all shared types/constants/schemas from `@home-cms/shared`, never redefine them locally
 - Prefer shadcn/ui components (`src/components/ui/`) over hand-rolled markup — check the ShadCN
   Studio MCP tools for an existing pattern before writing new JSX from scratch
+- Adding/changing a route means updating its `openapi/paths/*.ts` entry in the same change and
+  regenerating (`pnpm --filter server openapi:generate`) — see root `CLAUDE.md` rule 9

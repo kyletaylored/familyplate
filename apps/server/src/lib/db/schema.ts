@@ -102,7 +102,7 @@ export const ingredients = sqliteTable("ingredients", {
     .references(() => recipes.id, { onDelete: "cascade" }),
   catalogId: text("catalog_id")
     .notNull()
-    .references(() => ingredientCatalog.id),
+    .references(() => ingredientCatalog.id, { onDelete: "restrict" }),
   componentId: text("component_id").references(() => recipeComponents.id, {
     onDelete: "set null",
   }),
@@ -183,6 +183,7 @@ export const familyMembers = sqliteTable("family_members", {
   icon: text("icon"), // nullable emoji/short label
   userId: text("user_id").references(() => users.id, { onDelete: "set null" }), // nullable — set when this member has a login
   rewardPreference: text("reward_preference"), // nullable — 'points' | 'currency', null defaults to 'points'
+  birthday: text("birthday"), // nullable 'MM-DD' — no year, powers the dashboard birthdays widget
   createdAt: text("created_at").default(sql`(datetime('now'))`),
 });
 
@@ -360,6 +361,13 @@ export const calendarEvents = sqliteTable(
     createdByMemberId: text("created_by_member_id").references(() => familyMembers.id, {
       onDelete: "set null",
     }),
+    // Who the event is "for," distinct from createdByMemberId (who added
+    // it) — e.g. a parent adds a school event that's really for a kid.
+    // Nullable: most events (standalone family events, most meals) have no
+    // single owner. Drives the calendar's per-member color-coding.
+    assignedMemberId: text("assigned_member_id").references(() => familyMembers.id, {
+      onDelete: "set null",
+    }),
     googleEventId: text("google_event_id"), // null until first pushed, or set when pulled from Google
     googleUpdatedAt: text("google_updated_at"), // Google's own "updated" timestamp as of the last pull — the conflict-check comparator
     deletedAt: text("deleted_at"), // soft delete — distinguishes a Google-side cancellation / pending local delete from "never existed" during conflict resolution
@@ -435,6 +443,131 @@ export const calendarSyncConflicts = sqliteTable("calendar_sync_conflicts", {
   discardedSnapshot: text("discarded_snapshot").notNull(), // JSON: {title, startAt, endAt} of the losing side, for debugging
 });
 
+// One row per family member's calendar UI preferences — which view they
+// land on and which item kinds are shown by default. Attributed to
+// family_members.id (not users.id) per the project's attribution
+// convention, even though only login-linked members can actually set one.
+export const calendarViewPreferences = sqliteTable(
+  "calendar_view_preferences",
+  {
+    id: text("id").primaryKey(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => familyMembers.id, { onDelete: "cascade" }),
+    defaultView: text("default_view").notNull().default("week"), // 'day' | 'week' | 'month' | 'agenda'
+    filterEvents: integer("filter_events").notNull().default(1),
+    filterMeals: integer("filter_meals").notNull().default(1),
+    filterTasks: integer("filter_tasks").notNull().default(1),
+    // Off by default — chores mostly live on their own dedicated page, not
+    // the main calendar.
+    filterChores: integer("filter_chores").notNull().default(0),
+    updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    memberUnique: uniqueIndex("calendar_view_preferences_member_unique").on(table.memberId),
+  }),
+);
+
+// The dashboard widget system's static catalog — what widgets exist at
+// all, seeded once, not user-editable. Deliberately split from
+// dashboard_layouts/dashboard_layout_widgets below so a future
+// drag-and-drop UI only ever needs to add rows/columns to the join table,
+// never touch this one.
+export const dashboardWidgetDefinitions = sqliteTable("dashboard_widget_definitions", {
+  id: text("id").primaryKey(), // e.g. 'calendar_summary' | 'clock' | 'weather' | 'upcoming_chores'
+  label: text("label").notNull(),
+  defaultWidthCols: integer("default_width_cols").notNull().default(1),
+  defaultHeightRows: integer("default_height_rows").notNull().default(1),
+  configSchemaVersion: integer("config_schema_version").notNull().default(1),
+});
+
+// One row per member's dashboard (v1: always exactly the auto-provisioned
+// "default" layout — no UI to create additional named layouts yet, but the
+// schema doesn't preclude it).
+export const dashboardLayouts = sqliteTable(
+  "dashboard_layouts",
+  {
+    id: text("id").primaryKey(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => familyMembers.id, { onDelete: "cascade" }),
+    name: text("name").notNull().default("default"),
+    isActive: integer("is_active").notNull().default(1),
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    memberNameUnique: uniqueIndex("dashboard_layouts_member_name_unique").on(table.memberId, table.name),
+  }),
+);
+
+// Which widgets are on a layout, and (eventually) where. v1 only ever
+// reads sortOrder — gridX/gridY/widthCols/heightRows are nullable and
+// unused until a drag-and-drop UI is built, at which point this table (not
+// a schema migration) is where that position data lives.
+export const dashboardLayoutWidgets = sqliteTable("dashboard_layout_widgets", {
+  id: text("id").primaryKey(),
+  layoutId: text("layout_id")
+    .notNull()
+    .references(() => dashboardLayouts.id, { onDelete: "cascade" }),
+  widgetDefinitionId: text("widget_definition_id")
+    .notNull()
+    .references(() => dashboardWidgetDefinitions.id, { onDelete: "cascade" }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  gridX: integer("grid_x"),
+  gridY: integer("grid_y"),
+  widthCols: integer("width_cols"),
+  heightRows: integer("height_rows"),
+  configJson: text("config_json"), // nullable JSON, e.g. weather widget's location override
+});
+
+// In-app notifications — bell dropdown only, no push infra. memberId is
+// who the notification is FOR (not who triggered it). type is an open
+// string (not DB-constrained to an enum), matching the lists.icon
+// precedent for extensibility as new event types get added. sourceType/
+// sourceId is the same polymorphic-pointer pattern as calendar_events —
+// no DB FK, app-layer only — pointing at whatever row the notification is
+// about (a chore_completion, a bank_transaction, ...), purely so the UI
+// can navigate there; nothing depends on it for referential integrity the
+// way calendar_events' materialization does.
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: text("id").primaryKey(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => familyMembers.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // 'chore_completed' | 'reward_redeemed' | ... open set
+    title: text("title").notNull(),
+    body: text("body"),
+    linkHref: text("link_href"), // nullable — where clicking the notification navigates
+    sourceType: text("source_type"),
+    sourceId: text("source_id"),
+    readAt: text("read_at"), // nullable, null = unread
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => ({
+    memberReadIdx: index("notifications_member_read_idx").on(table.memberId, table.readAt),
+    createdIdx: index("notifications_created_idx").on(table.createdAt),
+  }),
+);
+
+// Per-member UI layout preferences — currently just nav orientation
+// (vertical sidebar vs. horizontal bottom bar). Kept as its own small
+// table rather than folded into calendar_view_preferences, since that
+// table's name and existing columns are calendar-specific; this is
+// intentionally the place future non-calendar per-member UI prefs land.
+export const uiPreferences = sqliteTable("ui_preferences", {
+  memberId: text("member_id")
+    .primaryKey()
+    .references(() => familyMembers.id, { onDelete: "cascade" }),
+  // 'auto' follows viewport orientation (portrait -> horizontal bottom bar,
+  // landscape -> vertical sidebar) via CSS, no JS orientation detection
+  // needed. 'vertical'/'horizontal' force that layout regardless of
+  // orientation.
+  navOrientation: text("nav_orientation").notNull().default("auto"), // 'auto' | 'vertical' | 'horizontal'
+});
+
 // General-purpose lists (packing, wishlist, grocery extras, ...) —
 // deliberately kept SEPARATE from the computed weekly shopping list
 // (lib/shopping/aggregate.ts), not merged into one concept. The shopping
@@ -505,6 +638,12 @@ export type NewCalendarEvent = typeof calendarEvents.$inferInsert;
 export type Task = typeof tasks.$inferSelect;
 export type GoogleCalendarSyncState = typeof googleCalendarSyncState.$inferSelect;
 export type CalendarSyncConflict = typeof calendarSyncConflicts.$inferSelect;
+export type CalendarViewPreference = typeof calendarViewPreferences.$inferSelect;
+export type DashboardWidgetDefinition = typeof dashboardWidgetDefinitions.$inferSelect;
+export type DashboardLayout = typeof dashboardLayouts.$inferSelect;
+export type DashboardLayoutWidget = typeof dashboardLayoutWidgets.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
+export type UiPreference = typeof uiPreferences.$inferSelect;
 export type List = typeof lists.$inferSelect;
 export type ListItem = typeof listItems.$inferSelect;
 
@@ -519,8 +658,17 @@ export const SETTING_KEYS = {
   GCAL_MEAL_TIME: "gcal_meal_time",
   GCAL_PREP_REMINDER_MINS: "gcal_prep_reminder_minutes",
   HOUSEHOLD_TIMEZONE: "household_timezone", // IANA tz name, e.g. "America/Chicago" — sync.ts hardcoded UTC until this existed
+  HOUSEHOLD_LOCATION: "household_location", // US ZIP code (e.g. "60614") — geocoded to lat/lon via Zippopotam.us (no key) for the weather widget's forecast; plain text, no key needed
+  UNIT_TEMPERATURE: "unit_temperature", // 'fahrenheit' | 'celsius', default 'fahrenheit'
+  UNIT_CURRENCY: "unit_currency", // ISO 4217 code (e.g. "USD"), default 'USD' — passed to Intl.NumberFormat, not a closed enum
+  TIME_FORMAT: "time_format", // '12h' | '24h', default '12h'
   GEMINI_API_KEY_ENC: "gemini_api_key_encrypted",
   GEMINI_API_KEY_IV: "gemini_api_key_iv",
+  OPENAI_API_KEY_ENC: "openai_api_key_encrypted",
+  OPENAI_API_KEY_IV: "openai_api_key_iv",
+  ANTHROPIC_API_KEY_ENC: "anthropic_api_key_encrypted",
+  ANTHROPIC_API_KEY_IV: "anthropic_api_key_iv",
+  AI_ACTIVE_PROVIDER: "ai_active_provider", // 'gemini' | 'openai' | 'anthropic', default 'gemini' to preserve pre-existing behavior
   PEXELS_API_KEY_ENC: "pexels_api_key_encrypted",
   PEXELS_API_KEY_IV: "pexels_api_key_iv",
   GOOGLE_OAUTH_CLIENT_ID_ENC: "google_oauth_client_id_encrypted",
@@ -558,5 +706,8 @@ export const DEFAULT_SETTINGS: Array<{ key: string; value: string }> = [
   { key: SETTING_KEYS.GCAL_MEAL_TIME, value: "18:30" },
   { key: SETTING_KEYS.GCAL_PREP_REMINDER_MINS, value: "30" },
   { key: SETTING_KEYS.HOUSEHOLD_TIMEZONE, value: "UTC" },
+  { key: SETTING_KEYS.UNIT_TEMPERATURE, value: "fahrenheit" },
+  { key: SETTING_KEYS.UNIT_CURRENCY, value: "USD" },
+  { key: SETTING_KEYS.TIME_FORMAT, value: "12h" },
   { key: SETTING_KEYS.SETUP_COMPLETE, value: "0" },
 ];

@@ -22,6 +22,10 @@ on polish and at-a-glance clarity, not feature count. Monorepo with four apps:
 
 ## Data architecture is a first-class design concern
 
+`apps/server/src/lib/db/DATA_MODEL.md` is the authoritative map of every table's purpose and its
+relationships to every other table — read it before adding a table or column, and update it in the
+same change when you do.
+
 Before implementing a new feature, work out its data model and relationships explicitly — don't
 let schema design fall out of the UI as an afterthought:
 
@@ -55,6 +59,21 @@ let schema design fall out of the UI as an afterthought:
    `components.json`/shadcn CLI set up, so fetched components get hand-ported into
    `src/components/ui/` matching the existing hand-built-primitive convention (Radix + `cva` + `cn`),
    not dropped into a separate `components/shadcn-studio/` folder
+9. **The OpenAPI spec (`apps/server/openapi/`) is the authoritative source of truth for the REST
+   API — both directions:**
+   - **Reading**: before writing code that calls an existing endpoint (mobile client, integration,
+     agent, etc.), consult `apps/server/openapi/openapi.json` (or run
+     `pnpm --filter server openapi:generate` to regenerate it from the current registry if it looks
+     stale) for the real request/response shape rather than reading the route handler or guessing —
+     the spec is generated straight from the same `@home-cms/shared` Zod schemas the route uses, so
+     it won't drift from validation behavior.
+   - **Writing**: creating or changing a route under `apps/server/src/app/api/**` is not done until
+     its corresponding `apps/server/openapi/paths/*.ts` file is added/updated to match — same method,
+     path, params, request body schema, and every response status the handler can actually return
+     (including error codes/status from `lib/api/errors.ts`). Run
+     `pnpm --filter server openapi:generate` afterward and commit the regenerated
+     `openapi.json`/`openapi.yaml` alongside the route change. A route change without a matching spec
+     update is an incomplete PR, not a follow-up.
 
 ## Commands to run things
 

@@ -64,6 +64,69 @@
       "when": 1783842903032,
       "tag": "0008_curvy_magik",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1784060588677,
+      "tag": "0009_wandering_karen_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1784060633517,
+      "tag": "0010_chores_reward_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1784061625374,
+      "tag": "0011_calendar_events_assigned_member",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1784062408611,
+      "tag": "0012_first_living_mummy",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1784068051664,
+      "tag": "0013_giant_shaman",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1784069358272,
+      "tag": "0014_misty_gorilla_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1784069814742,
+      "tag": "0015_little_whirlwind",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1784088998378,
+      "tag": "0016_calm_vance_astro",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1784129613082,
+      "tag": "0017_quiet_metal_master",
+      "breakpoints": true
     }
   ]
 }

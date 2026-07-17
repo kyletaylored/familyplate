@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
+import { DM_Sans } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { RumInit } from "@/components/rum-init";
 import { getSetting } from "@/lib/db/settings";
 import { SETTING_KEYS } from "@/lib/db/schema";
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Home CMS",
@@ -23,7 +30,7 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html lang="en">
+    <html lang="en" className={dmSans.variable}>
       <body>
         {children}
         <Toaster />

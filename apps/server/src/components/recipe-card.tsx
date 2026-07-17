@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TriangleAlert, ChefHat, Star } from "lucide-react";
 import type { Recipe, AvoidanceFlag } from "@home-cms/shared";
 import { ComplexityBadge } from "@/components/complexity-badge";
 import { AvoidanceFlagList } from "@/components/avoidance-flag";
@@ -23,24 +24,21 @@ export function RecipeCard({
     return (
       <Link
         href={`/recipes/${recipe.id}`}
-        className={`flex min-h-[64px] flex-col justify-center gap-1 rounded-md border bg-card p-2 text-xs hover:bg-accent ${
-          hardAvoidance ? "border-red-300" : ""
+        className={`flex min-h-[64px] flex-col justify-center gap-1 rounded-lg border-l-[3px] border-primary bg-[oklch(0.96_0.025_155)] p-2 text-xs hover:brightness-[0.98] ${
+          hardAvoidance ? "border-l-red-500" : ""
         }`}
       >
         <div className="flex items-center justify-between gap-1">
-          <span className="truncate font-medium">{recipe.name}</span>
+          <span className="truncate font-semibold">{recipe.name}</span>
           <div className="flex shrink-0 items-center gap-1">
             {flags.length > 0 && (
-              <span
+              <TriangleAlert
                 aria-label={avoidanceTitle}
-                title={avoidanceTitle}
-                className={hardAvoidance ? "text-red-600" : "text-amber-600"}
-              >
-                ⚠
-              </span>
+                className={hardAvoidance ? "h-3 w-3 text-red-600" : "h-3 w-3 text-amber-600"}
+              />
             )}
             <span
-              className="h-2 w-2 rounded-full"
+              className="h-1.5 w-1.5 rounded-full"
               style={{
                 backgroundColor:
                   recipe.complexity && recipe.complexity <= 2
@@ -53,7 +51,7 @@ export function RecipeCard({
             />
           </div>
         </div>
-        <span className="truncate text-muted-foreground">{recipe.cuisine}</span>
+        <span className="truncate text-[10px] text-muted-foreground">{recipe.cuisine}</span>
       </Link>
     );
   }
@@ -64,8 +62,8 @@ export function RecipeCard({
         // eslint-disable-next-line @next/next/no-img-element -- external Pexels URLs or locally-uploaded files, not optimizable Next assets
         <img src={recipe.imageUrl} alt={recipe.name} className="h-32 w-full object-cover" />
       ) : (
-        <div className="flex h-32 items-center justify-center bg-secondary text-3xl" aria-hidden>
-          🌿
+        <div className="flex h-32 items-center justify-center bg-secondary" aria-hidden>
+          <ChefHat className="h-10 w-10 text-muted-foreground" />
         </div>
       )}
       <CardHeader>
@@ -83,7 +81,9 @@ export function RecipeCard({
           {recipe.complexity !== null && <ComplexityBadge complexity={recipe.complexity} />}
           {recipe.cuisine && <span className="capitalize">{recipe.cuisine}</span>}
           {recipe.avgRating !== null && recipe.avgRating !== undefined && (
-            <span>★ {recipe.avgRating.toFixed(1)}</span>
+            <span className="flex items-center gap-1">
+              <Star className="h-3 w-3 fill-current" /> {recipe.avgRating.toFixed(1)}
+            </span>
           )}
         </div>
         <AvoidanceFlagList flags={flags} />

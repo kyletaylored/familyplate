@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Recycle, UtensilsCrossed, Plus } from "lucide-react";
 import { MEAL_SLOTS, type MealSlot, type MealPlanEntry, type Recipe } from "@home-cms/shared";
 import { RecipeCard } from "@/components/recipe-card";
 import { Button } from "@/components/ui/button";
@@ -36,8 +37,10 @@ function EntryCard({ entry }: { entry: MealPlanEntry }) {
   }
   if (entry.entryKind === "leftovers") {
     return (
-      <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-md border bg-card p-2 text-xs">
-        <span className="font-medium">♻️ Leftovers</span>
+      <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-lg border-l-[3px] border-primary bg-[oklch(0.96_0.025_155)] p-2 text-xs">
+        <span className="flex items-center gap-1.5 font-semibold">
+          <Recycle className="h-3.5 w-3.5 text-primary" /> Leftovers
+        </span>
         <span className="truncate text-muted-foreground">
           {entry.leftoverSourceRecipeName ?? "Unknown meal"}
         </span>
@@ -46,8 +49,10 @@ function EntryCard({ entry }: { entry: MealPlanEntry }) {
   }
   if (entry.entryKind === "freeform") {
     return (
-      <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-md border bg-card p-2 text-xs">
-        <span className="font-medium">🍱 {entry.freeformLabel ?? "Meal"}</span>
+      <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-lg border-l-[3px] border-primary bg-[oklch(0.96_0.025_155)] p-2 text-xs">
+        <span className="flex items-center gap-1.5 font-semibold">
+          <UtensilsCrossed className="h-3.5 w-3.5 text-primary" /> {entry.freeformLabel ?? "Meal"}
+        </span>
       </div>
     );
   }
@@ -123,11 +128,11 @@ export function PlannerGrid({
           return (
             <div
               key={day}
-              className="flex min-h-[160px] flex-col gap-2 rounded-md border bg-muted/30 p-2"
+              className="flex min-h-[160px] flex-col gap-2 overflow-hidden rounded-[14px] border border-border bg-card p-2.5"
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDrop(day)}
             >
-              <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+              <span className="text-[10px] font-bold uppercase text-muted-foreground">{label}</span>
               {MEAL_SLOTS.map((slot) => {
                 const slotEntries = dayEntries.filter((e) => e.mealSlot === slot);
                 if (slotEntries.length === 0) return null;
@@ -152,10 +157,10 @@ export function PlannerGrid({
               <button
                 type="button"
                 onClick={() => openPicker(day)}
-                className="mt-auto flex h-8 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground hover:bg-accent"
+                className="mt-auto flex h-8 items-center justify-center rounded-[7px] border border-dashed border-border text-sm text-muted-foreground hover:bg-secondary"
                 aria-label={`Add a meal for ${label}`}
               >
-                +
+                <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
           );

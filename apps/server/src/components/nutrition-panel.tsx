@@ -60,10 +60,10 @@ export function NutritionPanel({ weekStart }: { weekStart: string }) {
   const trackedGroups = FOOD_GROUPS.filter((group) => `${group}_per_week` in goals);
 
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="overflow-hidden rounded-[14px] border border-border bg-card">
       <button
         type="button"
-        className="flex w-full items-center justify-between text-sm font-medium"
+        className="flex w-full items-center justify-between px-[18px] py-3.5 text-sm font-semibold"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >
@@ -71,7 +71,7 @@ export function NutritionPanel({ weekStart }: { weekStart: string }) {
         {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
       </button>
       {open && (
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3 border-t border-border px-[18px] pb-4 pt-1">
           {loading && <p className="text-sm text-muted-foreground">Loading...</p>}
           {!loading && trackedGroups.length === 0 && (
             <p className="text-sm text-muted-foreground">No nutrition goals configured.</p>
@@ -81,20 +81,21 @@ export function NutritionPanel({ weekStart }: { weekStart: string }) {
               const goal = goals[`${group}_per_week`] ?? 0;
               const count = counts[group] ?? 0;
               const pct = goal > 0 ? Math.min(100, Math.round((count / goal) * 100)) : 0;
+              const complete = pct >= 100;
               return (
-                <div key={group}>
-                  <div className="mb-1 flex justify-between text-xs capitalize text-muted-foreground">
-                    <span>{group}</span>
-                    <span>
-                      {count} / {goal}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                <div key={group} className="flex items-center gap-3">
+                  <span className="w-20 shrink-0 text-[13px] capitalize text-muted-foreground">
+                    {group}
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
                     <div
-                      className="h-full rounded-full bg-primary transition-all"
+                      className={complete ? "h-full rounded-full bg-primary transition-all" : "h-full rounded-full bg-primary/60 transition-all"}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
+                  <span className="w-9 shrink-0 text-right text-[13px] font-semibold">
+                    {count}/{goal}
+                  </span>
                 </div>
               );
             })}

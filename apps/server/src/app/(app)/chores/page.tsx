@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Settings } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { hasRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
@@ -12,16 +15,24 @@ export default async function ChoresPage() {
   const [items, allMembers] = await Promise.all([getChoreBoard(), db.select().from(familyMembers)]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-[1020px] space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold">Chores</h1>
+          <h1 className="text-2xl font-bold">Chores</h1>
           <p className="text-sm text-muted-foreground">
             Today&apos;s chores, grouped by who&apos;s doing them.
           </p>
         </div>
+        {canManage && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/chores/manage">
+              <Settings className="mr-2 h-4 w-4" />
+              Manage chores
+            </Link>
+          </Button>
+        )}
       </div>
-      <ChoresView items={items} members={allMembers} canManage={canManage} />
+      <ChoresView items={items} members={allMembers} />
     </div>
   );
 }

@@ -2,67 +2,154 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Calendar,
+  ClipboardList,
+  ChefHat,
+  ShoppingCart,
+  ListChecks,
+  CheckSquare,
+  Star,
+  Users,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NAV_LINKS = [
-  { href: "/calendar", label: "Calendar" },
-  { href: "/planner", label: "Planner" },
-  { href: "/recipes", label: "Recipes" },
-  { href: "/shopping", label: "Shopping" },
-  { href: "/lists", label: "Lists" },
-  { href: "/chores", label: "Chores" },
-  { href: "/rewards", label: "Rewards" },
-  { href: "/family", label: "Family" },
-  { href: "/settings", label: "Settings" },
+interface NavLink {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+// Settings lives as a normal, fully-visible top-of-list item (previously
+// de-emphasized at 60% opacity, pinned to the bottom) — it's a regular
+// destination, not an afterthought. "Users" (admin-only) is no longer a
+// sidebar item at all; it's linked from within the Settings page instead,
+// the same way Gemini/Pexels/OpenAI/Anthropic keys are organized as
+// Settings cards rather than their own top-level nav entries.
+const NAV_GROUPS: NavLink[][] = [
+  [
+    { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+    { href: "/settings", label: "Settings", icon: Settings },
+  ],
+  [
+    { href: "/calendar", label: "Calendar", icon: Calendar },
+    { href: "/planner", label: "Planner", icon: ClipboardList },
+  ],
+  [
+    { href: "/recipes", label: "Recipes", icon: ChefHat },
+    { href: "/shopping", label: "Shopping", icon: ShoppingCart },
+    { href: "/lists", label: "Lists", icon: ListChecks },
+  ],
+  [
+    { href: "/chores", label: "Chores", icon: CheckSquare },
+    { href: "/rewards", label: "Rewards", icon: Star },
+    { href: "/family", label: "Family", icon: Users },
+  ],
 ];
 
-const ADMIN_NAV_LINK = { href: "/users", label: "Users" };
+// Kiosk mode's whole point is fewer icons — a curated subset of the full
+// nav, always excluding Settings (proxy.ts blocks it outright regardless of
+// this list, but there's no reason to show a dead-end icon for it either).
+const KIOSK_HREFS = new Set(["/dashboard", "/calendar", "/chores", "/rewards", "/recipes"]);
+
+function filterGroups(groups: NavLink[][], kiosk: boolean): NavLink[][] {
+  if (!kiosk) return groups;
+  return groups.map((group) => group.filter((link) => KIOSK_HREFS.has(link.href))).filter((group) => group.length > 0);
+}
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SidebarNav({ isAdmin = false }: { isAdmin?: boolean }) {
+function NavButton({ link, active }: { link: NavLink; active: boolean }) {
+  const Icon = link.icon;
+  return (
+    <Link
+      href={link.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex min-h-[58px] w-full flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-[10px] font-semibold transition-colors",
+        active
+          ? "bg-primary-light text-primary-text"
+          : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+      )}
+    >
+      <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
+      {link.label}
+    </Link>
+  );
+}
+
+// isAdmin is no longer used here (Users moved off the sidebar into
+// Settings) — kept as a prop for now since layout.tsx already computes it
+// and passes it down; harmless to leave wired in case a future admin-only
+// sidebar item needs it again.
+export function SidebarNav({ isAdmin: _isAdmin = false, kiosk = false }: { isAdmin?: boolean; kiosk?: boolean }) {
   const pathname = usePathname();
-  const links = isAdmin ? [...NAV_LINKS, ADMIN_NAV_LINK] : NAV_LINKS;
+  const groups = filterGroups(NAV_GROUPS, kiosk);
 
   return (
-    <nav className="flex flex-1 flex-col gap-1">
-      {links.map((link) => (
-        <Link
-          key={link.href}
-          href={link.href}
-          aria-current={isActive(pathname, link.href) ? "page" : undefined}
-          className={cn(
-            "rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground",
-            isActive(pathname, link.href) && "bg-primary/10 font-semibold text-primary hover:bg-primary/15",
-          )}
-        >
-          {link.label}
-        </Link>
+    // overflow-y-auto + min-h-0 (required for a flex child to actually
+    // shrink and scroll instead of overflowing its flex parent) so a
+    // growing link list scrolls internally instead of pushing anything
+    // below it off-screen. The mask-image gradient is a CSS-only
+    // scroll-affordance hint (no JS scroll listener needed) — barely
+    // visible when there's nothing to scroll, present once content
+    // overflows.
+    <nav
+      className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto py-1 [mask-image:linear-gradient(to_bottom,transparent,black_12px,black_calc(100%-12px),transparent)]"
+    >
+      {groups.map((group, i) => (
+        <div key={i} className="flex flex-col gap-1">
+          {i > 0 && <hr className="mx-auto my-1.5 w-12 border-border" />}
+          {group.map((link) => (
+            <NavButton key={link.href} link={link} active={isActive(pathname, link.href)} />
+          ))}
+        </div>
       ))}
     </nav>
   );
 }
 
-export function MobileNav() {
+// The horizontal counterpart to SidebarNav — a real bottom tab bar (sticky
+// to the viewport bottom, border-t instead of a border-b like the header
+// has), not a bar sitting at the top of the content area under the header.
+// layout.tsx controls *when* this is shown (vs. the vertical sidebar) via
+// the className it passes in — orientation-based ("auto") or forced
+// ("horizontal") — so this component only owns the bar's own look, not the
+// show/hide logic.
+export function BottomNavBar({ className, kiosk = false }: { className?: string; kiosk?: boolean }) {
   const pathname = usePathname();
+  const links = filterGroups(NAV_GROUPS, kiosk).flat();
 
   return (
-    <nav className="flex justify-around border-b bg-card py-2 md:hidden">
-      {NAV_LINKS.map((link) => (
-        <Link
-          key={link.href}
-          href={link.href}
-          aria-current={isActive(pathname, link.href) ? "page" : undefined}
-          className={cn(
-            "text-xs font-medium text-muted-foreground",
-            isActive(pathname, link.href) && "font-semibold text-primary",
-          )}
-        >
-          {link.label}
-        </Link>
-      ))}
+    <nav
+      className={cn(
+        "sticky bottom-0 z-10 flex justify-around overflow-x-auto border-t border-border bg-card py-2",
+        className,
+      )}
+    >
+      {links.map((link) => {
+        const Icon = link.icon;
+        const active = isActive(pathname, link.href);
+        return (
+          <Link
+            key={link.href}
+            href={link.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex flex-col items-center gap-0.5 text-[10px] font-medium text-muted-foreground",
+              active && "font-semibold text-primary",
+            )}
+          >
+            <Icon className="h-4 w-4" aria-hidden />
+            {link.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

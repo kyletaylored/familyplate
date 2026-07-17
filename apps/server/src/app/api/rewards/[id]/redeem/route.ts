@@ -7,6 +7,7 @@ import { verifyKidsModePin } from "@/lib/auth/kids-pin";
 import { db } from "@/lib/db/client";
 import { rewards, familyMembers, bankTransactions } from "@/lib/db/schema";
 import { getBalance } from "@/lib/chores/getBalance";
+import { emitNotification } from "@/lib/notifications/emit";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
@@ -57,6 +58,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     recordedByMemberId: recordedByMember?.id ?? null,
   };
   await db.insert(bankTransactions).values(transaction);
+
+  await emitNotification({
+    memberId: member.id,
+    type: "reward_redeemed",
+    title: `You redeemed "${reward.name}"`,
+    linkHref: "/rewards",
+    sourceType: "bank_transaction",
+    sourceId: transaction.id,
+  });
 
   return ok(transaction, 201);
 }

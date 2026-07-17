@@ -24,12 +24,16 @@ import {
 import { useToast } from "@/components/ui/use-toast";
 import { REWARD_CURRENCIES, type RewardCurrency } from "@home-cms/shared";
 import type { Reward } from "@/lib/db/schema";
+import { formatCents, formatPoints, currencySymbol } from "@/lib/format-currency";
+import { useUnits } from "@/lib/units/units-context";
+import { IconPicker } from "@/components/ui/icon-picker";
 
 const EMPTY_DRAFT = { name: "", description: "", icon: "", costType: "points" as RewardCurrency, cost: "" };
 
 export function ManageRewardsSection({ rewards }: { rewards: Reward[] }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { currency } = useUnits();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
@@ -111,7 +115,7 @@ export function ManageRewardsSection({ rewards }: { rewards: Reward[] }) {
                 <p className="mb-2 text-sm text-muted-foreground">{reward.description}</p>
               )}
               <Badge variant="outline">
-                {reward.costType === "points" ? `${reward.cost} pts` : `$${(reward.cost / 100).toFixed(2)}`}
+                {reward.costType === "points" ? `${formatPoints(reward.cost)} pts` : formatCents(reward.cost, currency)}
               </Badge>
             </CardContent>
           </Card>
@@ -137,11 +141,10 @@ export function ManageRewardsSection({ rewards }: { rewards: Reward[] }) {
             </label>
             <label className="block text-sm">
               Icon (optional)
-              <Input
+              <IconPicker
+                value={draft.icon || null}
+                onChange={(icon) => setDraft((d) => ({ ...d, icon }))}
                 placeholder="🎁"
-                className="w-20"
-                value={draft.icon}
-                onChange={(e) => setDraft((d) => ({ ...d, icon: e.target.value }))}
               />
             </label>
             <div className="flex gap-3">
@@ -164,14 +167,32 @@ export function ManageRewardsSection({ rewards }: { rewards: Reward[] }) {
                 </Select>
               </label>
               <label className="block text-sm">
-                {draft.costType === "points" ? "Points" : "Amount ($)"}
-                <Input
-                  type="number"
-                  min={0}
-                  step={draft.costType === "points" ? 1 : 0.01}
-                  value={draft.cost}
-                  onChange={(e) => setDraft((d) => ({ ...d, cost: e.target.value }))}
-                />
+                {draft.costType === "points" ? "Points" : "Amount"}
+                {draft.costType === "points" ? (
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1}
+                    placeholder="0"
+                    value={draft.cost}
+                    onChange={(e) => setDraft((d) => ({ ...d, cost: e.target.value }))}
+                  />
+                ) : (
+                  <div className="relative mt-1">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                      {currencySymbol(currency)}
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      placeholder="0.00"
+                      className="pl-6"
+                      value={draft.cost}
+                      onChange={(e) => setDraft((d) => ({ ...d, cost: e.target.value }))}
+                    />
+                  </div>
+                )}
               </label>
             </div>
           </div>

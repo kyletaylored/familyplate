@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth/middleware";
 import { db } from "@/lib/db/client";
 import { mealPlanEntries } from "@/lib/db/schema";
 import { deleteCalendarEvent } from "@/lib/calendar/sync";
+import { deleteMaterializedCalendarEvents } from "@/lib/calendar/materialize";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
@@ -57,5 +58,6 @@ export async function DELETE(
   }
 
   await db.delete(mealPlanEntries).where(eq(mealPlanEntries.id, params.id));
+  await deleteMaterializedCalendarEvents("meal_plan_entry", params.id);
   return ok({});
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { aggregateShoppingList } from "@/lib/shopping/aggregate";
 import { currentWeekStart, addWeeks, formatWeekRange } from "@/lib/date";
@@ -15,20 +16,22 @@ export default async function ShoppingPage(
   const list = await aggregateShoppingList(weekStart);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-[760px] space-y-6">
       <div className="flex items-center gap-3">
         <Link
           href={`/shopping?week=${addWeeks(weekStart, -1)}`}
-          className="rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+          className="flex h-9 w-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
+          aria-label="Previous week"
         >
-          ← Prev
+          <ChevronLeft className="h-4 w-4" />
         </Link>
-        <h1 className="text-lg font-semibold">{formatWeekRange(weekStart)}</h1>
+        <h1 className="text-2xl font-bold">{formatWeekRange(weekStart)}</h1>
         <Link
           href={`/shopping?week=${addWeeks(weekStart, 1)}`}
-          className="rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+          className="flex h-9 w-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
+          aria-label="Next week"
         >
-          Next →
+          <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
 

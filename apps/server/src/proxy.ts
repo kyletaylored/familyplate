@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyAccessToken, rotateRefreshToken, accessTokenExpiry, durationToSeconds } from "@/lib/auth/jwt";
 
-// Runs on the Node.js runtime (not Edge) because token rotation hits
-// better-sqlite3, which needs real Node APIs.
+// Proxy (the renamed "middleware" file convention, Next.js 16+) always runs
+// on the Node.js runtime now — there's no Edge option anymore, and setting
+// a `runtime` key in this config throws. That's exactly what we need,
+// since token rotation below hits better-sqlite3, which needs real Node
+// APIs; the old middleware.ts had to opt into "nodejs" explicitly because
+// Edge was the default back then.
 export const config = {
-  runtime: "nodejs",
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico|login|setup).*)"],
 };
 
@@ -25,7 +28,19 @@ function cookieOptions(maxAge: number) {
 // before every page in the (app)/(setup) route groups; API routes handle
 // their own 401s via requireAuth so refresh-on-behalf-of-the-client doesn't
 // apply there.
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  // Kiosk mode (see app/kiosk/route.ts) stays fully interactive everywhere
+  // except here — /settings and /users are blocked outright, redirecting
+  // back to /dashboard, regardless of what the signed-in account's role
+  // would otherwise permit. This is the actual enforcement point; the nav
+  // simply not showing a Settings icon in kiosk mode is UX, not security.
+  if (request.cookies.get("kiosk_mode")?.value === "1") {
+    const { pathname } = request.nextUrl;
+    if (pathname === "/settings" || pathname.startsWith("/settings/") || pathname === "/users" || pathname.startsWith("/users/")) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+  }
+
   const accessToken = request.cookies.get("accessToken")?.value;
   if (accessToken && (await verifyAccessToken(accessToken))) {
     return NextResponse.next();

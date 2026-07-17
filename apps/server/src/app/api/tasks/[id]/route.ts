@@ -4,6 +4,7 @@ import { UpdateTaskSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
 import { db } from "@/lib/db/client";
 import { tasks } from "@/lib/db/schema";
+import { deleteMaterializedCalendarEvents } from "@/lib/calendar/materialize";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
@@ -47,5 +48,6 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
   if (!existing) return err(ErrorCodes.NOT_FOUND, "Task not found", 404);
 
   await db.delete(tasks).where(eq(tasks.id, params.id));
+  await deleteMaterializedCalendarEvents("task", params.id);
   return ok({});
 }

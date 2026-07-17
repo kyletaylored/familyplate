@@ -1,0 +1,23 @@
+import { type NextRequest } from "next/server";
+import { and, eq, isNull } from "drizzle-orm";
+import { requireAuth } from "@/lib/auth/middleware";
+import { db } from "@/lib/db/client";
+import { familyMembers, notifications } from "@/lib/db/schema";
+import { ok } from "@/lib/api/response";
+
+export async function POST(request: NextRequest) {
+  const authResult = await requireAuth(request);
+  if (authResult instanceof Response) return authResult;
+
+  const member = await db.query.familyMembers.findFirst({
+    where: eq(familyMembers.userId, authResult.user.id),
+  });
+  if (!member) return ok({});
+
+  await db
+    .update(notifications)
+    .set({ readAt: new Date().toISOString() })
+    .where(and(eq(notifications.memberId, member.id), isNull(notifications.readAt)));
+
+  return ok({});
+}

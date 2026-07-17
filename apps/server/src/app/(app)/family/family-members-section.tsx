@@ -23,6 +23,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
+import { IconPicker } from "@/components/ui/icon-picker";
+import { ColorPicker } from "@/components/ui/color-picker";
 
 type Role = "admin" | "family_manager" | "household_member";
 const ROLE_LABELS: Record<Role, string> = {
@@ -37,13 +39,26 @@ interface MemberWithAvoidances {
   isKid: number | null;
   avatarColor: string | null;
   icon: string | null;
+  birthday: string | null;
   userId: string | null;
   avoidances: Array<{ id: string; avoidanceValue: string; severity: string }>;
 }
 
-type Draft = { name: string; icon: string; avatarColor: string; isKid: boolean };
+type Draft = { name: string; icon: string; avatarColor: string; isKid: boolean; birthday: string };
 
-const EMPTY_DRAFT: Draft = { name: "", icon: "", avatarColor: "#6366f1", isKid: false };
+const EMPTY_DRAFT: Draft = { name: "", icon: "", avatarColor: "#6366f1", isKid: false, birthday: "" };
+
+// MM-DD, no year — matches familyMembers.birthday's storage format. A
+// plain two-select pair (rather than a native <input type="date">, which
+// wants a full date including a year we deliberately don't store).
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+function daysInMonth(monthIndex: number): number {
+  return new Date(Date.UTC(2024, monthIndex + 1, 0)).getUTCDate(); // 2024: leap year, so Feb gets 29
+}
 
 function MemberAvatar({ icon, avatarColor }: { icon: string | null; avatarColor: string | null }) {
   if (icon) {
@@ -172,6 +187,7 @@ export function FamilyMembersSection({
       icon: member.icon ?? "",
       avatarColor: member.avatarColor ?? "#6366f1",
       isKid: member.isKid === 1,
+      birthday: member.birthday ?? "",
     });
     setEditingId(member.id);
   }
@@ -192,6 +208,7 @@ export function FamilyMembersSection({
         isKid: editDraft.isKid ? 1 : 0,
         avatarColor: editDraft.avatarColor,
         icon: editDraft.icon || undefined,
+        birthday: editDraft.birthday || null,
       }),
     });
     setSaving(false);
@@ -214,6 +231,7 @@ export function FamilyMembersSection({
         icon: editDraft.icon || undefined,
         avatarColor: editDraft.avatarColor,
         isKid: editDraft.isKid ? 1 : 0,
+        birthday: editDraft.birthday || null,
       }),
     });
     setSaving(false);
@@ -381,20 +399,16 @@ export function FamilyMembersSection({
             <div className="flex items-end gap-3">
               <label className="text-sm">
                 Icon
-                <Input
-                  className="w-20"
-                  placeholder="🙂"
-                  value={editDraft.icon}
-                  onChange={(e) => setEditDraft((d) => ({ ...d, icon: e.target.value }))}
+                <IconPicker
+                  value={editDraft.icon || null}
+                  onChange={(icon) => setEditDraft((d) => ({ ...d, icon }))}
                 />
               </label>
               <label className="text-sm">
                 Color
-                <input
-                  type="color"
-                  className="block h-9 w-14 rounded border"
+                <ColorPicker
                   value={editDraft.avatarColor}
-                  onChange={(e) => setEditDraft((d) => ({ ...d, avatarColor: e.target.value }))}
+                  onChange={(avatarColor) => setEditDraft((d) => ({ ...d, avatarColor }))}
                 />
               </label>
               <label className="mb-2 flex items-center gap-2 text-sm">
@@ -406,6 +420,55 @@ export function FamilyMembersSection({
                 Kid
               </label>
             </div>
+            <label className="block text-sm">
+              Birthday (powers the dashboard birthdays widget)
+              <div className="mt-1 flex gap-2">
+                <Select
+                  value={editDraft.birthday ? editDraft.birthday.slice(0, 2) : ""}
+                  onValueChange={(month) => {
+                    const day = editDraft.birthday ? editDraft.birthday.slice(3, 5) : "01";
+                    setEditDraft((d) => ({ ...d, birthday: `${month}-${day}` }));
+                  }}
+                >
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="Month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONTHS.map((label, i) => (
+                      <SelectItem key={label} value={String(i + 1).padStart(2, "0")}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={editDraft.birthday ? editDraft.birthday.slice(3, 5) : ""}
+                  onValueChange={(day) => {
+                    const month = editDraft.birthday ? editDraft.birthday.slice(0, 2) : "01";
+                    setEditDraft((d) => ({ ...d, birthday: `${month}-${day}` }));
+                  }}
+                >
+                  <SelectTrigger className="w-24">
+                    <SelectValue placeholder="Day" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from(
+                      { length: daysInMonth(editDraft.birthday ? Number(editDraft.birthday.slice(0, 2)) - 1 : 0) },
+                      (_, i) => String(i + 1).padStart(2, "0"),
+                    ).map((day) => (
+                      <SelectItem key={day} value={day}>
+                        {day}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {editDraft.birthday && (
+                  <Button variant="ghost" size="sm" onClick={() => setEditDraft((d) => ({ ...d, birthday: "" }))}>
+                    Clear
+                  </Button>
+                )}
+              </div>
+            </label>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={closeDialog}>

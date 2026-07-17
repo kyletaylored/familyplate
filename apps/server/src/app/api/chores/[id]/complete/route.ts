@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { CreateChoreCompletionSchema } from "@home-cms/shared";
 import { requireAuth } from "@/lib/auth/middleware";
+import { hasRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
-import { chores, choreCompletions, familyMembers } from "@/lib/db/schema";
+import { chores, choreCompletions, familyMembers, users } from "@/lib/db/schema";
 import { resolveReward } from "@/lib/chores/resolveReward";
+import { emitNotification } from "@/lib/notifications/emit";
 import { ok, err } from "@/lib/api/response";
 import { ErrorCodes } from "@/lib/api/errors";
 
@@ -43,6 +45,27 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     rewardAmount,
   };
   await db.insert(choreCompletions).values(completion);
+
+  // Notify managers/admins (parents), not the completing member themselves
+  // — even if a manager completes their own chore, they don't need a
+  // notification about their own action.
+  const managerMembers = await db
+    .select({ id: familyMembers.id, role: users.role })
+    .from(familyMembers)
+    .innerJoin(users, eq(familyMembers.userId, users.id))
+    .where(isNotNull(familyMembers.userId));
+  for (const manager of managerMembers) {
+    if (manager.id === member.id) continue;
+    if (!hasRole({ role: manager.role }, "family_manager")) continue;
+    await emitNotification({
+      memberId: manager.id,
+      type: "chore_completed",
+      title: `${member.name} completed "${chore.name}"`,
+      linkHref: "/chores",
+      sourceType: "chore_completion",
+      sourceId: completion.id,
+    });
+  }
 
   return ok(completion, 201);
 }

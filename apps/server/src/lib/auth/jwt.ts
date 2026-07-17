@@ -25,9 +25,9 @@ export function accessTokenExpiry(): string {
 }
 
 // "Remember me" duration for the refresh-token cookie/row; the un-checked
-// default is intentionally shorter than before now that middleware silently
+// default is intentionally shorter than before now that the proxy silently
 // refreshes an expired access token as long as this hasn't also expired —
-// see apps/server/src/middleware.ts.
+// see apps/server/src/proxy.ts.
 export function refreshTokenExpiry(rememberMe: boolean): string {
   if (rememberMe) return process.env.JWT_REMEMBER_EXPIRY ?? "90d";
   return process.env.JWT_REFRESH_EXPIRY ?? "7d";

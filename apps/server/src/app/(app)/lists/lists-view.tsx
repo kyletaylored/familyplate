@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, ClipboardList, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -88,46 +87,52 @@ export function ListsView({ lists }: { lists: ListWithItems[] }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {lists.map((list) => (
-          <Card key={list.id}>
-            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl" aria-hidden>
-                  {list.icon ?? "📋"}
+        {lists.map((list) => {
+          const sortedItems = list.items.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+          const doneCount = sortedItems.filter((i) => i.checked === 1).length;
+          const pct = sortedItems.length > 0 ? (doneCount / sortedItems.length) * 100 : 0;
+          return (
+            <div key={list.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-[22px]">
+              <div className="flex items-start justify-between">
+                <span className="text-4xl" aria-hidden>
+                  {list.icon ?? <ClipboardList className="h-9 w-9 text-muted-foreground" />}
                 </span>
-                <CardTitle className="text-base">{list.name}</CardTitle>
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteList(list.id)}>
+                  <Trash2 className="h-4 w-4" />
+                  <span className="sr-only">Delete {list.name}</span>
+                </Button>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteList(list.id)}>
-                <Trash2 className="h-4 w-4" />
-                <span className="sr-only">Delete {list.name}</span>
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <ul className="space-y-1">
-                {list.items
-                  .slice()
-                  .sort((a, b) => a.sortOrder - b.sortOrder)
-                  .map((item) => (
-                    <li key={item.id} className="flex items-center gap-2">
-                      <Checkbox
-                        checked={item.checked === 1}
-                        onCheckedChange={() => toggleItem(list.id, item)}
-                        aria-label={`Mark ${item.label} as ${item.checked ? "not done" : "done"}`}
-                      />
-                      <span className={`flex-1 text-sm ${item.checked ? "text-muted-foreground line-through" : ""}`}>
-                        {item.label}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(list.id, item.id)}
-                        className="text-xs text-muted-foreground hover:text-destructive"
-                        aria-label={`Remove ${item.label}`}
-                      >
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                {list.items.length === 0 && <li className="text-xs text-muted-foreground">No items yet</li>}
+              <p className="text-base font-bold">{list.name}</p>
+              <p className="text-[13px] text-muted-foreground">
+                {doneCount} / {sortedItems.length} done
+              </p>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+              </div>
+
+              <ul className="space-y-1.5">
+                {sortedItems.map((item) => (
+                  <li key={item.id} className="flex items-center gap-2">
+                    <Checkbox
+                      checked={item.checked === 1}
+                      onCheckedChange={() => toggleItem(list.id, item)}
+                      className="size-4 rounded"
+                      aria-label={`Mark ${item.label} as ${item.checked ? "not done" : "done"}`}
+                    />
+                    <span className={`flex-1 text-sm ${item.checked ? "text-muted-foreground line-through" : ""}`}>
+                      {item.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(list.id, item.id)}
+                      className="text-muted-foreground hover:text-destructive"
+                      aria-label={`Remove ${item.label}`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+                {sortedItems.length === 0 && <li className="text-xs text-muted-foreground">No items yet</li>}
               </ul>
               <div className="flex gap-2">
                 <Input
@@ -143,16 +148,16 @@ export function ListsView({ lists }: { lists: ListWithItems[] }) {
                   Add
                 </Button>
               </div>
-            </CardContent>
-          </Card>
-        ))}
+            </div>
+          );
+        })}
 
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground hover:border-primary hover:text-primary"
+          className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[oklch(0.85_0.005_80)] bg-[oklch(0.96_0.008_80)] text-sm text-muted-foreground hover:border-primary hover:text-primary"
         >
-          <Plus className="h-6 w-6" />
+          <Plus className="h-7 w-7" />
           New list
         </button>
       </div>

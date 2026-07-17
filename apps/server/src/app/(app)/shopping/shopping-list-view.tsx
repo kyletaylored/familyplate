@@ -1,11 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ShoppingList, ShoppingItem } from "@home-cms/shared";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
+import { cn } from "@/lib/utils";
 
-function Section({ title, help, items, checked, onToggle }: {
+function Section({
+  title,
+  help,
+  items,
+  checked,
+  onToggle,
+}: {
   title: string;
   help?: string;
   items: ShoppingItem[];
@@ -13,34 +22,69 @@ function Section({ title, help, items, checked, onToggle }: {
   onToggle: (name: string) => void;
 }) {
   const [open, setOpen] = useState(true);
+  const pickedUp = items.filter((item) => checked[item.name]).length;
 
   return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="rounded-md border">
-      <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-medium">
-        {title} ({items.length})
-        {help && <InfoTooltip>{help}</InfoTooltip>}
-      </summary>
-      <ul className="space-y-2 px-4 pb-4">
-        {items.map((item) => (
-          <li key={item.name} className="flex items-center gap-3 text-sm">
-            <Checkbox
-              checked={!!checked[item.name]}
-              onCheckedChange={() => onToggle(item.name)}
-              aria-label={`Mark ${item.name} as picked up`}
-            />
-            <span className={checked[item.name] ? "flex-1 line-through text-muted-foreground" : "flex-1"}>
-              {item.name} — {item.quantity}
-            </span>
-            {item.ambiguous && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-                check amount
-              </span>
-            )}
-          </li>
-        ))}
-        {items.length === 0 && <li className="text-sm text-muted-foreground">Nothing here.</li>}
-      </ul>
-    </details>
+    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 border-b border-border px-[18px] py-3.5"
+      >
+        <span className="flex items-center gap-2 text-[15px] font-bold">
+          {title}
+          <Badge className="border-none bg-secondary text-foreground hover:bg-secondary">
+            {items.length}
+          </Badge>
+          {help && <InfoTooltip>{help}</InfoTooltip>}
+        </span>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          {pickedUp} picked up
+          {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </span>
+      </button>
+      {open && (
+        <ul>
+          {items.map((item, i) => {
+            const isChecked = !!checked[item.name];
+            return (
+              <li key={item.name} className={i > 0 ? "border-t border-border" : undefined}>
+                <button
+                  type="button"
+                  onClick={() => onToggle(item.name)}
+                  aria-pressed={isChecked}
+                  className="flex min-h-14 w-full items-center gap-3.5 px-[18px] py-[15px] text-left hover:bg-secondary/50"
+                >
+                  <Checkbox
+                    checked={isChecked}
+                    className="size-6 rounded-md"
+                    tabIndex={-1}
+                    aria-label={`Mark ${item.name} as picked up`}
+                  />
+                  <span
+                    className={cn(
+                      "flex-1 text-[15px]",
+                      isChecked && "text-muted-foreground line-through",
+                    )}
+                  >
+                    {item.name} — {item.quantity}
+                  </span>
+                  {item.ambiguous && (
+                    <Badge className="border-none bg-amber-100 text-amber-800 hover:bg-amber-100">
+                      check amount
+                    </Badge>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+          {items.length === 0 && (
+            <li className="px-[18px] py-4 text-sm text-muted-foreground">Nothing here.</li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }
 

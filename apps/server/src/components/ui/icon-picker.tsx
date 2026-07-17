@@ -1,0 +1,81 @@
+"use client";
+
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+// Curated, not exhaustive — covers the categories this app's icon fields
+// actually need (family members, chores, rewards). The free-text fallback
+// below means picking from this grid is never the only option.
+const ICON_GROUPS: Array<{ label: string; icons: string[] }> = [
+  { label: "People", icons: ["🙂", "😀", "😎", "🤓", "👶", "🧒", "👦", "👧", "🧑", "👨", "👩", "👴", "👵"] },
+  {
+    label: "Chores",
+    icons: ["🧹", "🧺", "🧽", "🧼", "🗑️", "🛏️", "🍽️", "🧻", "🚿", "🐶", "🪴", "📚", "🧦"],
+  },
+  { label: "Food", icons: ["🍎", "🥕", "🍕", "🥗", "🧁", "🍳", "🥪", "🍜"] },
+  { label: "Activities", icons: ["⚽", "🎨", "🎮", "🎵", "🚲", "📖", "🏊", "🎬"] },
+  { label: "Rewards", icons: ["🎁", "⭐", "🏆", "🍦", "🎟️", "💵", "🎉", "🍿"] },
+];
+
+export function IconPicker({
+  value,
+  onChange,
+  placeholder = "🙂",
+}: {
+  value: string | null;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-9 w-20 items-center justify-center rounded-md border border-input bg-background text-lg hover:bg-secondary"
+        aria-label="Choose an icon"
+        aria-expanded={open}
+      >
+        {value || <span className="text-sm text-muted-foreground">{placeholder}</span>}
+      </button>
+      {open && (
+        <div className="mt-2 w-64 space-y-2 rounded-md border border-input bg-card p-3 shadow-sm">
+          {ICON_GROUPS.map((group) => (
+            <div key={group.label}>
+              <p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">{group.label}</p>
+              <div className="flex flex-wrap gap-1">
+                {group.icons.map((icon) => (
+                  <button
+                    key={icon}
+                    type="button"
+                    onClick={() => {
+                      onChange(icon);
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      "flex h-8 w-8 items-center justify-center rounded text-lg hover:bg-secondary",
+                      value === icon && "bg-primary-light",
+                    )}
+                  >
+                    {icon}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div>
+            <p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Custom</p>
+            <Input
+              placeholder="Type or paste any emoji"
+              value={value ?? ""}
+              onChange={(e) => onChange(e.target.value)}
+              className="text-sm"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
@@ -14,6 +16,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 
 type ResetMode = "data-only" | "full" | null;
 
@@ -32,23 +35,54 @@ const RESET_COPY: Record<Exclude<ResetMode, null>, { title: string; description:
 
 type GoogleOAuthSource = "database" | "env" | "none";
 
+type AiProvider = "gemini" | "openai" | "anthropic";
+
+const AI_PROVIDER_META: Record<AiProvider, { label: string; emoji: string; endpoint: string }> = {
+  gemini: { label: "Gemini", emoji: "🌱", endpoint: "gemini-key" },
+  openai: { label: "OpenAI", emoji: "🤖", endpoint: "openai-key" },
+  anthropic: { label: "Anthropic", emoji: "✨", endpoint: "anthropic-key" },
+};
+
 export function SettingsForm({
   initial,
   googleOAuthSource,
   smtpConfigured,
+  aiKeysConfigured,
+  initialNavOrientation,
   otelStatus,
 }: {
   initial: Record<string, string>;
   googleOAuthSource: GoogleOAuthSource;
   smtpConfigured: boolean;
+  aiKeysConfigured: Record<AiProvider, boolean>;
+  initialNavOrientation: "auto" | "vertical" | "horizontal";
   otelStatus: { enabled: boolean; endpoint: string | null };
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const [householdName, setHouseholdName] = useState(initial.household_name ?? "");
+  const [householdLocation, setHouseholdLocation] = useState(initial.household_location ?? "");
   const [weekdayMax, setWeekdayMax] = useState(initial.complexity_weekday_max ?? "2");
   const [weekendMax, setWeekendMax] = useState(initial.complexity_weekend_max ?? "4");
-  const [geminiKey, setGeminiKey] = useState("");
+  const [unitTemperature, setUnitTemperature] = useState(initial.unit_temperature || "fahrenheit");
+  const [unitCurrency, setUnitCurrency] = useState(initial.unit_currency || "USD");
+  const [timeFormat, setTimeFormat] = useState(initial.time_format || "12h");
+  const [savingUnits, setSavingUnits] = useState(false);
+  const [aiKeyInputs, setAiKeyInputs] = useState<Record<AiProvider, string>>({
+    gemini: "",
+    openai: "",
+    anthropic: "",
+  });
+  const [aiKeySaving, setAiKeySaving] = useState<Record<AiProvider, boolean>>({
+    gemini: false,
+    openai: false,
+    anthropic: false,
+  });
+  const [aiKeyConfigured, setAiKeyConfigured] = useState(aiKeysConfigured);
+  const [activeProvider, setActiveProvider] = useState(initial.ai_active_provider || "gemini");
+  const [savingProvider, setSavingProvider] = useState(false);
+  const [navOrientation, setNavOrientation] = useState(initialNavOrientation);
+  const [savingNavOrientation, setSavingNavOrientation] = useState(false);
   const [pexelsKey, setPexelsKey] = useState("");
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleClientSecret, setGoogleClientSecret] = useState("");
@@ -82,6 +116,7 @@ export function SettingsForm({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         household_name: householdName,
+        household_location: householdLocation,
         complexity_weekday_max: weekdayMax,
         complexity_weekend_max: weekendMax,
       }),
@@ -94,20 +129,98 @@ export function SettingsForm({
     toast({ title: "Settings saved" });
   }
 
-  async function handleSaveGeminiKey() {
-    if (!geminiKey.trim()) return;
-    const res = await fetch("/api/settings/gemini-key", {
+  // Shared by all three providers — each key endpoint validates the key
+  // against the real provider API before storing it (see e.g.
+  // validateGeminiKey in lib/ai/gemini.ts), returning `valid: false` rather
+  // than a 400 when the key itself doesn't work, so an invalid key is never
+  // silently accepted.
+  async function handleSaveAiKey(provider: AiProvider) {
+    const apiKey = aiKeyInputs[provider].trim();
+    if (!apiKey) return;
+    setAiKeySaving((prev) => ({ ...prev, [provider]: true }));
+    const res = await fetch(`/api/settings/${AI_PROVIDER_META[provider].endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ apiKey: geminiKey }),
+      body: JSON.stringify({ apiKey }),
     });
-    const json = await res.json();
-    if (!res.ok || !json.data?.valid) {
-      toast({ title: "That Gemini API key didn't validate", variant: "destructive" });
+    const json = await res.json().catch(() => null);
+    setAiKeySaving((prev) => ({ ...prev, [provider]: false }));
+    if (!res.ok || !json?.data?.valid) {
+      toast({
+        title: `That ${AI_PROVIDER_META[provider].label} API key didn't validate`,
+        description: "Double check it's correct and active, then try again.",
+        variant: "destructive",
+      });
       return;
     }
-    setGeminiKey("");
-    toast({ title: "Gemini API key saved" });
+    setAiKeyInputs((prev) => ({ ...prev, [provider]: "" }));
+    setAiKeyConfigured((prev) => ({ ...prev, [provider]: true }));
+    toast({ title: `${AI_PROVIDER_META[provider].label} API key saved` });
+  }
+
+  async function handleClearAiKey(provider: AiProvider) {
+    setAiKeySaving((prev) => ({ ...prev, [provider]: true }));
+    const res = await fetch(`/api/settings/${AI_PROVIDER_META[provider].endpoint}`, { method: "DELETE" });
+    setAiKeySaving((prev) => ({ ...prev, [provider]: false }));
+    if (!res.ok) {
+      toast({ title: `Failed to clear the ${AI_PROVIDER_META[provider].label} key`, variant: "destructive" });
+      return;
+    }
+    setAiKeyConfigured((prev) => ({ ...prev, [provider]: false }));
+    toast({ title: `${AI_PROVIDER_META[provider].label} API key cleared` });
+  }
+
+  async function handleSaveActiveProvider(provider: string) {
+    setActiveProvider(provider);
+    setSavingProvider(true);
+    const res = await fetch("/api/settings/active-provider", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider }),
+    });
+    setSavingProvider(false);
+    if (!res.ok) {
+      toast({ title: "Failed to switch AI provider", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Active AI provider updated" });
+  }
+
+  async function handleChangeNavOrientation(next: string) {
+    setNavOrientation(next as typeof navOrientation);
+    setSavingNavOrientation(true);
+    const res = await fetch("/api/settings/nav-orientation", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ navOrientation: next }),
+    });
+    setSavingNavOrientation(false);
+    if (!res.ok) {
+      toast({ title: "Failed to update layout", variant: "destructive" });
+      return;
+    }
+    router.refresh();
+  }
+
+  // Auto-saves on change via the generic PATCH /api/settings endpoint
+  // (same one the household name/location form submits to) rather than a
+  // dedicated route — these are plain, non-sensitive settings.
+  async function handleChangeUnit(key: "unit_temperature" | "unit_currency" | "time_format", value: string) {
+    if (key === "unit_temperature") setUnitTemperature(value);
+    if (key === "unit_currency") setUnitCurrency(value);
+    if (key === "time_format") setTimeFormat(value);
+    setSavingUnits(true);
+    const res = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [key]: value }),
+    });
+    setSavingUnits(false);
+    if (!res.ok) {
+      toast({ title: "Failed to update units", variant: "destructive" });
+      return;
+    }
+    router.refresh();
   }
 
   async function handleSavePexelsKey() {
@@ -274,6 +387,46 @@ export function SettingsForm({
     <div className="space-y-6">
       <Card>
         <CardHeader>
+          <CardTitle className="text-sm">Users</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Manage logins — invite a family member, change roles, or remove access.
+          </p>
+          <Link href="/users">
+            <Button type="button" variant="outline">
+              Manage users
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Navigation layout</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            &quot;Auto&quot; switches between the vertical sidebar and a horizontal bottom bar based on
+            whether your screen is in landscape or portrait — rotate a tablet and it follows. Force a
+            specific layout instead if you don&apos;t want it to change (e.g. a wall-mounted display
+            that&apos;s always portrait but should still show the sidebar).
+          </p>
+          <Select value={navOrientation} onValueChange={handleChangeNavOrientation} disabled={savingNavOrientation}>
+            <SelectTrigger className="w-64">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto (follow screen orientation)</SelectItem>
+              <SelectItem value="vertical">Always vertical sidebar</SelectItem>
+              <SelectItem value="horizontal">Always horizontal bottom bar</SelectItem>
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle className="text-sm">Household &amp; meal planning</CardTitle>
         </CardHeader>
         <CardContent>
@@ -281,6 +434,17 @@ export function SettingsForm({
             <label className="block text-sm">
               Household name
               <Input value={householdName} onChange={(e) => setHouseholdName(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              Household ZIP code{" "}
+              <span className="font-normal text-muted-foreground">(powers the dashboard weather widget)</span>
+              <Input
+                placeholder="60614"
+                inputMode="numeric"
+                maxLength={5}
+                value={householdLocation}
+                onChange={(e) => setHouseholdLocation(e.target.value.replace(/\D/g, "").slice(0, 5))}
+              />
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-sm">
@@ -313,19 +477,133 @@ export function SettingsForm({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">🌱 AI generation (Gemini)</CardTitle>
+          <CardTitle className="text-sm">Units &amp; formats</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="flex gap-2">
-            <Input
-              type="password"
-              placeholder="Gemini API key"
-              value={geminiKey}
-              onChange={(e) => setGeminiKey(e.target.value)}
-            />
-            <Button type="button" onClick={handleSaveGeminiKey}>
-              Save key
-            </Button>
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label className="block text-sm">
+            Temperature
+            <Select
+              value={unitTemperature}
+              onValueChange={(v) => handleChangeUnit("unit_temperature", v)}
+              disabled={savingUnits}
+            >
+              <SelectTrigger className="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fahrenheit">Fahrenheit (°F)</SelectItem>
+                <SelectItem value="celsius">Celsius (°C)</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          <label className="block text-sm">
+            Currency
+            <Select
+              value={unitCurrency}
+              onValueChange={(v) => handleChangeUnit("unit_currency", v)}
+              disabled={savingUnits}
+            >
+              <SelectTrigger className="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="USD">US Dollar ($)</SelectItem>
+                <SelectItem value="EUR">Euro (€)</SelectItem>
+                <SelectItem value="GBP">British Pound (£)</SelectItem>
+                <SelectItem value="CAD">Canadian Dollar (CA$)</SelectItem>
+                <SelectItem value="AUD">Australian Dollar (A$)</SelectItem>
+                <SelectItem value="JPY">Japanese Yen (¥)</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          <label className="block text-sm">
+            Time format
+            <Select
+              value={timeFormat}
+              onValueChange={(v) => handleChangeUnit("time_format", v)}
+              disabled={savingUnits}
+            >
+              <SelectTrigger className="mt-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="12h">12-hour</SelectItem>
+                <SelectItem value="24h">24-hour</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">AI Providers</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <label className="block text-sm">
+              Active AI provider
+              <span className="block text-xs font-normal text-muted-foreground">
+                Which provider recipe generation and the calendar &quot;digitize a flyer&quot; feature use.
+                Only takes effect once that provider&apos;s key below is configured.
+              </span>
+            </label>
+            <Select value={activeProvider} onValueChange={handleSaveActiveProvider} disabled={savingProvider}>
+              <SelectTrigger className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(AI_PROVIDER_META) as AiProvider[]).map((provider) => (
+                  <SelectItem key={provider} value={provider}>
+                    {AI_PROVIDER_META[provider].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-3 border-t border-border pt-4">
+            {(Object.keys(AI_PROVIDER_META) as AiProvider[]).map((provider) => {
+              const meta = AI_PROVIDER_META[provider];
+              const configured = aiKeyConfigured[provider];
+              return (
+                <div key={provider} className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">
+                      {meta.emoji} {meta.label}
+                    </span>
+                    <Badge variant={configured ? "default" : "outline"} className="text-[10px]">
+                      {configured ? "Configured" : "Not set"}
+                    </Badge>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      type="password"
+                      placeholder={configured ? "Replace key…" : `${meta.label} API key`}
+                      value={aiKeyInputs[provider]}
+                      onChange={(e) => setAiKeyInputs((prev) => ({ ...prev, [provider]: e.target.value }))}
+                    />
+                    <Button
+                      type="button"
+                      onClick={() => handleSaveAiKey(provider)}
+                      disabled={aiKeySaving[provider] || !aiKeyInputs[provider].trim()}
+                    >
+                      {aiKeySaving[provider] ? "Validating…" : "Save key"}
+                    </Button>
+                    {configured && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => handleClearAiKey(provider)}
+                        disabled={aiKeySaving[provider]}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>

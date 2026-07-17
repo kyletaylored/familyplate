@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PlannerGrid } from "@/components/planner-grid";
 import { NutritionPanel } from "@/components/nutrition-panel";
 import { PlannerActions } from "./planner-actions";
@@ -58,21 +59,23 @@ export default async function PlannerPage(
   );
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1140px] space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             href={`/planner?week=${addWeeks(weekStart, -1)}`}
-            className="rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+            className="flex h-9 w-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
+            aria-label="Previous week"
           >
-            ← Prev
+            <ChevronLeft className="h-4 w-4" />
           </Link>
-          <h1 className="text-lg font-semibold">{formatWeekRange(weekStart)}</h1>
+          <h1 className="text-2xl font-bold">{formatWeekRange(weekStart)}</h1>
           <Link
             href={`/planner?week=${addWeeks(weekStart, 1)}`}
-            className="rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+            className="flex h-9 w-9 items-center justify-center rounded-md border border-border hover:bg-secondary"
+            aria-label="Next week"
           >
-            Next →
+            <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
         <PlannerActions planId={plan!.id} weekStart={weekStart} />

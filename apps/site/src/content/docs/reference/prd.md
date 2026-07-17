@@ -1427,13 +1427,15 @@ Collector, or any other OTLP receiver; only env vars change. See
 `serverExternalPackages` for why the OTel packages must be excluded from bundling (their optional
 peer instrumentations aren't installed and would otherwise produce build warnings).
 
-## 5.9 Session longevity & "Remember me" (`middleware.ts`, `lib/auth/jwt.ts`)
+## 5.9 Session longevity & "Remember me" (`proxy.ts`, `lib/auth/jwt.ts`)
 
 Two distinct changes, not just longer expiry numbers:
 
-**Silent refresh.** `apps/server/src/middleware.ts` runs on the Node.js runtime (`export const
-config = { runtime: "nodejs" }` — required because token rotation hits `better-sqlite3`, which
-can't run on the Edge runtime) against every app route except `/api/*`, `/login`, and `/setup`. If
+**Silent refresh.** `apps/server/src/proxy.ts` (the file Next.js 16 renamed the "middleware"
+convention to; formerly `middleware.ts`) runs on the Node.js runtime — the only runtime Proxy
+supports as of Next.js 16, which happens to be exactly what's needed since token rotation hits
+`better-sqlite3` and can't run on Edge — against every app route except `/api/*`, `/login`, and
+`/setup`. If
 the `accessToken` cookie is missing or expired but a valid `refreshToken` cookie is present, it
 calls the existing `rotateRefreshToken()` and writes the new cookies onto both the outgoing
 response *and* the incoming request (`NextResponse.next({ request })`), so the Server Component

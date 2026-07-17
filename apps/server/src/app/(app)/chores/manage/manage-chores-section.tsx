@@ -2,20 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Power, Sparkles } from "lucide-react";
+import { Plus, Trash2, Pencil, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CHORE_PACKS } from "@/lib/chores/chorePacks";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -23,8 +13,20 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
+import { CHORE_PACKS } from "@/lib/chores/chorePacks";
 import { CHORE_RECURRENCES, type ChoreRecurrence } from "@home-cms/shared";
+import { cn } from "@/lib/utils";
+import { formatCents, formatPoints, currencySymbol } from "@/lib/format-currency";
+import { useUnits } from "@/lib/units/units-context";
+import { IconPicker } from "@/components/ui/icon-picker";
 import type { Chore, FamilyMember } from "@/lib/db/schema";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -37,7 +39,7 @@ function WeekdayPicker({
   onChange: (days: number[]) => void;
 }) {
   return (
-    <div className="flex gap-1" role="group" aria-label="Days of the week">
+    <div className="flex gap-1.5" role="group" aria-label="Days of the week">
       {WEEKDAY_LABELS.map((label, day) => {
         const active = value.includes(day);
         return (
@@ -48,11 +50,12 @@ function WeekdayPicker({
             onClick={() =>
               onChange(active ? value.filter((d) => d !== day) : [...value, day].sort())
             }
-            className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-medium transition-colors ${
+            className={cn(
+              "flex h-10 w-10 items-center justify-center rounded-full border text-xs font-bold transition-colors",
               active
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-            }`}
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-transparent text-muted-foreground hover:bg-secondary",
+            )}
           >
             {label[0]}
           </button>
@@ -75,6 +78,13 @@ interface ChoreWithAssignments extends Chore {
 
 const EMPTY_CHORE_DRAFT = { name: "", icon: "", pointsValue: "", currencyValueCents: "" };
 
+function assignedSummary(assignments: AssignmentRow[], members: FamilyMember[]): string {
+  if (assignments.length === 0) return "Anyone";
+  return assignments
+    .map((a) => members.find((m) => m.id === a.memberId)?.name ?? "Unknown")
+    .join(", ");
+}
+
 export function ManageChoresSection({
   chores,
   members,
@@ -84,20 +94,41 @@ export function ManageChoresSection({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { currency } = useUnits();
   const [adding, setAdding] = useState(false);
+  const [editingChoreId, setEditingChoreId] = useState<string | null>(null);
   const [draft, setDraft] = useState(EMPTY_CHORE_DRAFT);
   const [saving, setSaving] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [selectedTemplates, setSelectedTemplates] = useState<Set<string>>(new Set());
   const [importingTemplates, setImportingTemplates] = useState(false);
-  const [assigningChoreId, setAssigningChoreId] = useState<string | null>(null);
+  const [expandedChoreId, setExpandedChoreId] = useState<string | null>(null);
   const [assignDraft, setAssignDraft] = useState<{
     memberId: string;
     recurrence: ChoreRecurrence;
     recurrenceDays: number[];
   }>({ memberId: "", recurrence: "daily", recurrenceDays: [] });
 
-  async function createChore() {
+  const editingChore = chores.find((c) => c.id === editingChoreId) ?? null;
+
+  function openAdd() {
+    setDraft(EMPTY_CHORE_DRAFT);
+    setEditingChoreId(null);
+    setAdding(true);
+  }
+
+  function openEdit(chore: Chore) {
+    setDraft({
+      name: chore.name,
+      icon: chore.icon ?? "",
+      pointsValue: chore.pointsValue != null ? String(chore.pointsValue) : "",
+      currencyValueCents: chore.currencyValueCents != null ? String(chore.currencyValueCents / 100) : "",
+    });
+    setEditingChoreId(chore.id);
+    setAdding(true);
+  }
+
+  async function saveChore() {
     const pointsValue = draft.pointsValue.trim() ? Number(draft.pointsValue) : undefined;
     const currencyValueCents = draft.currencyValueCents.trim()
       ? Math.round(Number(draft.currencyValueCents) * 100)
@@ -107,17 +138,19 @@ export function ManageChoresSection({
       return;
     }
     setSaving(true);
-    const res = await fetch("/api/chores", {
-      method: "POST",
+    const url = editingChoreId ? `/api/chores/${editingChoreId}` : "/api/chores";
+    const res = await fetch(url, {
+      method: editingChoreId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: draft.name, icon: draft.icon || undefined, pointsValue, currencyValueCents }),
     });
     setSaving(false);
     if (!res.ok) {
-      toast({ title: "Failed to create chore", variant: "destructive" });
+      toast({ title: `Failed to ${editingChoreId ? "save" : "create"} chore`, variant: "destructive" });
       return;
     }
     setAdding(false);
+    setEditingChoreId(null);
     setDraft(EMPTY_CHORE_DRAFT);
     router.refresh();
   }
@@ -159,24 +192,15 @@ export function ManageChoresSection({
     router.refresh();
   }
 
-  async function toggleActive(chore: Chore) {
-    await fetch(`/api/chores/${chore.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active: chore.active ? 0 : 1 }),
-    });
-    router.refresh();
-  }
-
   async function deleteChore(choreId: string) {
     await fetch(`/api/chores/${choreId}`, { method: "DELETE" });
     router.refresh();
   }
 
-  async function addAssignment() {
-    if (!assigningChoreId || !assignDraft.memberId) return;
+  async function addAssignment(choreId: string) {
+    if (!assignDraft.memberId) return;
     setSaving(true);
-    const res = await fetch(`/api/chores/${assigningChoreId}/assignments`, {
+    const res = await fetch(`/api/chores/${choreId}/assignments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -190,7 +214,6 @@ export function ManageChoresSection({
       toast({ title: "Failed to assign chore", variant: "destructive" });
       return;
     }
-    setAssigningChoreId(null);
     setAssignDraft({ memberId: "", recurrence: "daily", recurrenceDays: [] });
     router.refresh();
   }
@@ -207,86 +230,172 @@ export function ManageChoresSection({
           <Sparkles className="mr-2 h-4 w-4" />
           Add from template
         </Button>
-        <Button onClick={() => setAdding(true)}>
+        <Button onClick={openAdd}>
           <Plus className="mr-2 h-4 w-4" />
           Add chore
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {chores.map((chore) => (
-          <Card key={chore.id} className={chore.active ? undefined : "opacity-60"}>
-            <CardHeader className="flex-row items-start justify-between space-y-0 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl" aria-hidden>
-                  {chore.icon ?? "🧹"}
-                </span>
-                <CardTitle className="text-base">{chore.name}</CardTitle>
-              </div>
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => toggleActive(chore)}>
-                  <Power className="h-4 w-4" />
-                  <span className="sr-only">{chore.active ? "Deactivate" : "Activate"} {chore.name}</span>
-                </Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteChore(chore.id)}>
-                  <Trash2 className="h-4 w-4" />
-                  <span className="sr-only">Delete {chore.name}</span>
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex gap-1">
-                {chore.pointsValue != null && <Badge variant="outline">{chore.pointsValue} pt</Badge>}
-                {chore.currencyValueCents != null && (
-                  <Badge variant="outline">${(chore.currencyValueCents / 100).toFixed(2)}</Badge>
-                )}
+      <div className="space-y-2.5">
+        {chores.map((chore) => {
+          const expanded = expandedChoreId === chore.id;
+          return (
+            <div
+              key={chore.id}
+              className={cn("rounded-[14px] border border-border bg-card", chore.active ? undefined : "opacity-60")}
+            >
+              <div className="flex items-center gap-3.5 px-4 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => setExpandedChoreId(expanded ? null : chore.id)}
+                  className="flex flex-1 items-center gap-3.5 text-left"
+                >
+                  <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[11px] bg-secondary text-xl">
+                    {chore.icon ?? "🧹"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold">{chore.name}</p>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {chore.pointsValue != null && (
+                        <Badge className="border-none bg-primary-light text-primary-text hover:bg-primary-light">
+                          {formatPoints(chore.pointsValue)} pts
+                        </Badge>
+                      )}
+                      {chore.currencyValueCents != null && (
+                        <Badge className="border-none bg-primary-light text-primary-text hover:bg-primary-light">
+                          {formatCents(chore.currencyValueCents, currency)}
+                        </Badge>
+                      )}
+                      <Badge className="border-none bg-secondary text-foreground hover:bg-secondary">
+                        {assignedSummary(chore.assignments, members)}
+                      </Badge>
+                    </div>
+                  </div>
+                </button>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(chore)}>
+                    <Pencil className="h-4 w-4" />
+                    <span className="sr-only">Edit {chore.name}</span>
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteChore(chore.id)}>
+                    <Trash2 className="h-4 w-4" />
+                    <span className="sr-only">Delete {chore.name}</span>
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedChoreId(expanded ? null : chore.id)}
+                    className="flex h-8 w-8 items-center justify-center text-muted-foreground"
+                    aria-label={expanded ? "Collapse" : "Expand"}
+                  >
+                    {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
-              <ul className="space-y-1">
-                {chore.assignments.map((assignment) => {
-                  const member = members.find((m) => m.id === assignment.memberId);
-                  return (
-                    <li key={assignment.id} className="flex items-center justify-between text-sm">
-                      <span>
-                        {member?.name ?? "Unknown"} — {assignment.recurrence}
-                        {assignment.recurrence === "weekly" && assignment.recurrenceDays
-                          ? ` (${assignment.recurrenceDays.map((d) => WEEKDAY_LABELS[d]).join(", ")})`
-                          : ""}
-                      </span>
-                      <button
-                        type="button"
-                        className="text-xs text-muted-foreground hover:text-destructive"
-                        onClick={() => removeAssignment(chore.id, assignment.id)}
+              {expanded && (
+                <div className="animate-fade-slide space-y-4 border-t border-border bg-secondary/40 p-4">
+                  {chore.assignments.length > 0 && (
+                    <ul className="space-y-1.5">
+                      {chore.assignments.map((assignment) => {
+                        const member = members.find((m) => m.id === assignment.memberId);
+                        return (
+                          <li key={assignment.id} className="flex items-center justify-between text-sm">
+                            <span>
+                              {member?.name ?? "Unknown"} — {assignment.recurrence}
+                              {assignment.recurrence === "weekly" && assignment.recurrenceDays
+                                ? ` (${assignment.recurrenceDays.map((d) => WEEKDAY_LABELS[d]).join(", ")})`
+                                : ""}
+                            </span>
+                            <button
+                              type="button"
+                              className="text-xs text-muted-foreground hover:text-destructive"
+                              onClick={() => removeAssignment(chore.id, assignment.id)}
+                            >
+                              Remove
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  <div className="space-y-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Assign to someone
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {members.map((member) => (
+                        <button
+                          key={member.id}
+                          type="button"
+                          onClick={() => setAssignDraft((d) => ({ ...d, memberId: member.id }))}
+                          style={
+                            assignDraft.memberId === member.id
+                              ? {
+                                  borderColor: member.avatarColor ?? "#6366f1",
+                                  backgroundColor: `${member.avatarColor ?? "#6366f1"}1a`,
+                                }
+                              : undefined
+                          }
+                          className={cn(
+                            "rounded-full border-2 px-3 py-1.5 text-sm",
+                            assignDraft.memberId !== member.id && "border-border",
+                          )}
+                        >
+                          {member.name}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Select
+                        value={assignDraft.recurrence}
+                        onValueChange={(value) =>
+                          setAssignDraft((d) => ({ ...d, recurrence: value as ChoreRecurrence }))
+                        }
                       >
-                        Remove
-                      </button>
-                    </li>
-                  );
-                })}
-                {chore.assignments.length === 0 && (
-                  <li className="text-xs text-muted-foreground">Open to anyone</li>
-                )}
-              </ul>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setAssigningChoreId(chore.id);
-                  setAssignDraft({ memberId: "", recurrence: "daily", recurrenceDays: [] });
-                }}
-              >
-                Assign to someone
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+                        <SelectTrigger className="w-32">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CHORE_RECURRENCES.map((r) => (
+                            <SelectItem key={r} value={r}>
+                              {r}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {assignDraft.recurrence === "weekly" && (
+                        <WeekdayPicker
+                          value={assignDraft.recurrenceDays}
+                          onChange={(days) => setAssignDraft((d) => ({ ...d, recurrenceDays: days }))}
+                        />
+                      )}
+                      <Button
+                        size="sm"
+                        disabled={saving || !assignDraft.memberId}
+                        onClick={() => addAssignment(chore.id)}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      <Dialog open={adding} onOpenChange={setAdding}>
+      <Dialog
+        open={adding}
+        onOpenChange={(open) => {
+          setAdding(open);
+          if (!open) setEditingChoreId(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add chore</DialogTitle>
+            <DialogTitle>{editingChore ? `Edit ${editingChore.name}` : "Add chore"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <label className="block text-sm">
@@ -295,11 +404,10 @@ export function ManageChoresSection({
             </label>
             <label className="block text-sm">
               Icon (optional)
-              <Input
+              <IconPicker
+                value={draft.icon || null}
+                onChange={(icon) => setDraft((d) => ({ ...d, icon }))}
                 placeholder="🧹"
-                className="w-20"
-                value={draft.icon}
-                onChange={(e) => setDraft((d) => ({ ...d, icon: e.target.value }))}
               />
             </label>
             <div className="flex gap-3">
@@ -313,14 +421,21 @@ export function ManageChoresSection({
                 />
               </label>
               <label className="block text-sm">
-                Cash ($)
-                <Input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={draft.currencyValueCents}
-                  onChange={(e) => setDraft((d) => ({ ...d, currencyValueCents: e.target.value }))}
-                />
+                Cash
+                <div className="relative mt-1">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                    {currencySymbol(currency)}
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="0.00"
+                    className="pl-6"
+                    value={draft.currencyValueCents}
+                    onChange={(e) => setDraft((d) => ({ ...d, currencyValueCents: e.target.value }))}
+                  />
+                </div>
               </label>
             </div>
           </div>
@@ -328,8 +443,8 @@ export function ManageChoresSection({
             <Button variant="ghost" onClick={() => setAdding(false)}>
               Cancel
             </Button>
-            <Button onClick={createChore} disabled={saving}>
-              {saving ? "Creating..." : "Create"}
+            <Button onClick={saveChore} disabled={saving}>
+              {saving ? "Saving..." : editingChore ? "Save" : "Create"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -363,13 +478,14 @@ export function ManageChoresSection({
                         type="button"
                         disabled={alreadyExists}
                         onClick={() => toggleTemplate(key)}
-                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
                           alreadyExists
                             ? "cursor-not-allowed border-muted text-muted-foreground opacity-50"
                             : selected
                               ? "border-primary bg-primary text-primary-foreground"
-                              : "border-input hover:bg-accent"
-                        }`}
+                              : "border-input hover:bg-accent",
+                        )}
                       >
                         <span aria-hidden>{item.icon}</span>
                         {item.name}
@@ -392,71 +508,6 @@ export function ManageChoresSection({
               {importingTemplates
                 ? "Adding..."
                 : `Add ${selectedTemplates.size || ""} selected`.trim()}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={assigningChoreId !== null} onOpenChange={(open) => !open && setAssigningChoreId(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Assign chore</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <label className="block text-sm">
-              Who
-              <Select
-                value={assignDraft.memberId}
-                onValueChange={(value) => setAssignDraft((d) => ({ ...d, memberId: value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Pick a family member" />
-                </SelectTrigger>
-                <SelectContent>
-                  {members.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {member.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <label className="block text-sm">
-              How often
-              <Select
-                value={assignDraft.recurrence}
-                onValueChange={(value) =>
-                  setAssignDraft((d) => ({ ...d, recurrence: value as ChoreRecurrence }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CHORE_RECURRENCES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {r}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            {assignDraft.recurrence === "weekly" && (
-              <div className="text-sm">
-                Which days
-                <WeekdayPicker
-                  value={assignDraft.recurrenceDays}
-                  onChange={(days) => setAssignDraft((d) => ({ ...d, recurrenceDays: days }))}
-                />
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setAssigningChoreId(null)}>
-              Cancel
-            </Button>
-            <Button onClick={addAssignment} disabled={saving || !assignDraft.memberId}>
-              {saving ? "Saving..." : "Assign"}
             </Button>
           </DialogFooter>
         </DialogContent>

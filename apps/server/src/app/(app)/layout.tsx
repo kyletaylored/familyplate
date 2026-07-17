@@ -1,54 +1,97 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { eq } from "drizzle-orm";
+import { Leaf, Search } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { hasRole } from "@/lib/auth/rbac";
 import { getSetting } from "@/lib/db/settings";
-import { SETTING_KEYS } from "@/lib/db/schema";
+import { db } from "@/lib/db/client";
+import { SETTING_KEYS, familyMembers, uiPreferences } from "@/lib/db/schema";
 import { resolveAvatarSrc } from "@/lib/avatar";
 import { UserAvatar } from "@/components/user-avatar";
+import { getUnitsPreferences } from "@/lib/units/getUnitsPreferences";
+import { UnitsProvider } from "@/lib/units/units-context";
 import { LogoutButton } from "./logout-button";
-import { SidebarNav, MobileNav } from "./nav-links";
+import { SidebarNav, BottomNavBar } from "./nav-links";
+import { NotificationBell } from "./notification-bell";
+
+type NavOrientation = "auto" | "vertical" | "horizontal";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const householdName = (await getSetting(SETTING_KEYS.HOUSEHOLD_NAME)) ?? "Our Family";
   const avatarSrc = resolveAvatarSrc(user);
   const isAdmin = hasRole(user, "admin");
+  const isKiosk = (await cookies()).get("kiosk_mode")?.value === "1";
+  const units = await getUnitsPreferences();
+
+  const member = await db.query.familyMembers.findFirst({ where: eq(familyMembers.userId, user.id) });
+  const pref = member
+    ? await db.query.uiPreferences.findFirst({ where: eq(uiPreferences.memberId, member.id) })
+    : null;
+  const navOrientation: NavOrientation = (pref?.navOrientation as NavOrientation | undefined) ?? "auto";
+
+  // 'auto' follows the viewport's actual orientation via CSS
+  // (portrait:/landscape: variants) — no JS orientation detection, so it
+  // works on first paint and updates live if the device rotates. Forced
+  // 'vertical'/'horizontal' override that and always render the same way
+  // regardless of orientation. Both the sidebar and the bottom bar are
+  // always in the DOM; only one is ever visible at a time per these classes.
+  const containerClass =
+    navOrientation === "vertical"
+      ? "flex-row"
+      : navOrientation === "horizontal"
+        ? "flex-col"
+        : "flex-col landscape:flex-row";
+  const asideClass =
+    navOrientation === "vertical" ? "flex" : navOrientation === "horizontal" ? "hidden" : "hidden landscape:flex";
+  const bottomBarClass =
+    navOrientation === "vertical" ? "hidden" : navOrientation === "horizontal" ? "flex" : "flex landscape:hidden";
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="hidden w-56 shrink-0 flex-col border-r border-t-4 border-t-primary/60 bg-card p-4 md:flex">
-        <p className="mb-6 flex items-center gap-2 text-lg font-semibold">
-          <span aria-hidden>🌿</span> {householdName}
-        </p>
-        <SidebarNav isAdmin={isAdmin} />
-        <Link
-          href="/profile"
-          className="mt-4 flex items-center gap-2 rounded-md border p-2 text-sm hover:bg-accent hover:text-accent-foreground"
+    <UnitsProvider value={units}>
+      <div className={`flex min-h-screen ${containerClass}`}>
+        {/* sticky + h-screen pins the sidebar to the viewport height, independent
+            of how tall the scrollable main content area grows — previously this
+            was a plain flex child stretched to match its sibling's height, so a
+            long page pushed Settings/profile off-screen along with it. */}
+        <aside
+          className={`sticky top-0 h-screen w-[92px] shrink-0 flex-col items-center border-r border-border bg-card py-4 ${asideClass}`}
         >
-          <UserAvatar name={user.name} src={avatarSrc} size="sm" />
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate font-medium">{user.name}</span>
-            <span className="text-xs text-muted-foreground">View profile</span>
-          </span>
-        </Link>
-      </aside>
-      <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
-          <p className="font-semibold">{householdName}</p>
-        </header>
-        <header className="hidden items-center justify-end gap-3 border-b bg-card px-6 py-3 md:flex">
-          <Link
-            href="/profile"
-            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          <div
+            className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground"
+            aria-hidden
           >
-            <UserAvatar name={user.name} src={avatarSrc} size="sm" />
-            {user.name}
-          </Link>
-          <LogoutButton />
-        </header>
-        <MobileNav />
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+            <Leaf className="h-6 w-6" strokeWidth={2} />
+          </div>
+          <SidebarNav isAdmin={isAdmin} kiosk={isKiosk} />
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
+            <p className="flex items-center gap-2 font-semibold">
+              <Leaf className="h-4 w-4 text-primary" aria-hidden /> {householdName}
+            </p>
+          </header>
+          <header className="hidden h-14 items-center justify-between gap-3 border-b bg-card px-6 md:flex">
+            <p className="flex items-center gap-2 text-[15px] font-bold">
+              <Leaf className="h-4 w-4 text-primary" aria-hidden /> {householdName}
+            </p>
+            <div className="flex max-w-[440px] flex-1 items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2 text-sm text-muted-foreground">
+              <Search className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Search...</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <NotificationBell />
+              <Link href="/profile" className="flex items-center gap-2" aria-label="View profile">
+                <UserAvatar name={user.name} src={avatarSrc} size="sm" />
+              </Link>
+              <LogoutButton />
+            </div>
+          </header>
+          <main className="flex-1 bg-background p-4 md:p-7">{children}</main>
+          <BottomNavBar className={bottomBarClass} kiosk={isKiosk} />
+        </div>
       </div>
-    </div>
+    </UnitsProvider>
   );
 }

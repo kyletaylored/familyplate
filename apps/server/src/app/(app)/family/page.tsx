@@ -1,13 +1,15 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
 import { hasRole } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/client";
-import { familyMembers, memberAvoidances } from "@/lib/db/schema";
-import { FamilyMembersSection } from "./family-members-section";
+import { familyMembers, memberAvoidances, choreCompletions, chores, bankTransactions, rewards } from "@/lib/db/schema";
+import { getBalance } from "@/lib/chores/getBalance";
+import { FamilyView } from "./family-view";
 
 export default async function FamilyPage() {
   const user = await requireUser();
   const isAdmin = hasRole(user, "admin");
+  const canManage = hasRole(user, "family_manager");
 
   const members = await db.select().from(familyMembers);
   const membersWithAvoidances = await Promise.all(
@@ -20,15 +22,83 @@ export default async function FamilyPage() {
     })),
   );
 
+  const balances = await Promise.all(members.map((m) => getBalance(m.id)));
+
+  const activeRewards = await db.select().from(rewards).where(eq(rewards.active, 1));
+  const cheapestPointsReward = activeRewards
+    .filter((r) => r.costType === "points")
+    .sort((a, b) => a.cost - b.cost)[0];
+
+  const [completions, transactions] = await Promise.all([
+    db
+      .select({
+        id: choreCompletions.id,
+        memberId: choreCompletions.completedByMemberId,
+        choreName: chores.name,
+        rewardType: choreCompletions.rewardType,
+        rewardAmount: choreCompletions.rewardAmount,
+        completedAt: choreCompletions.createdAt,
+      })
+      .from(choreCompletions)
+      .innerJoin(chores, eq(choreCompletions.choreId, chores.id))
+      .orderBy(desc(choreCompletions.createdAt))
+      .limit(30),
+    db
+      .select({
+        id: bankTransactions.id,
+        memberId: bankTransactions.memberId,
+        currency: bankTransactions.currency,
+        amount: bankTransactions.amount,
+        transactionType: bankTransactions.transactionType,
+        rewardId: bankTransactions.rewardId,
+        note: bankTransactions.note,
+        createdAt: bankTransactions.createdAt,
+      })
+      .from(bankTransactions)
+      .orderBy(desc(bankTransactions.createdAt))
+      .limit(30),
+  ]);
+
+  const history = [
+    ...completions.map((c) => ({
+      id: `earn-${c.id}`,
+      kind: "earned" as const,
+      memberId: c.memberId,
+      description: c.choreName,
+      amount: c.rewardAmount ?? 0,
+      currency: c.rewardType,
+      at: c.completedAt ?? "",
+    })),
+    ...transactions.map((t) => ({
+      id: `txn-${t.id}`,
+      kind: t.transactionType === "redemption" ? ("redeemed" as const) : ("payout" as const),
+      memberId: t.memberId,
+      description:
+        t.transactionType === "redemption"
+          ? (activeRewards.find((r) => r.id === t.rewardId)?.name ?? "Redeemed reward")
+          : (t.note ?? "Cash payout"),
+      amount: t.amount,
+      currency: t.currency,
+      at: t.createdAt ?? "",
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-lg font-semibold">Family</h1>
+        <h1 className="text-2xl font-bold">Family</h1>
         <p className="text-sm text-muted-foreground">
-          Manage who&apos;s in your household — names, icons, and what they avoid eating.
+          Manage who&apos;s in your household, and everyone&apos;s chore balance.
         </p>
       </div>
-      <FamilyMembersSection members={membersWithAvoidances} canManageLogins={isAdmin} />
+      <FamilyView
+        members={membersWithAvoidances}
+        canManageLogins={isAdmin}
+        canManage={canManage}
+        balances={balances}
+        nextRewardCost={cheapestPointsReward?.cost ?? null}
+        history={history}
+      />
     </div>
   );
 }
